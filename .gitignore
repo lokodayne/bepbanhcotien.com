@@ -1,0 +1,28 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Next.js
+.next/
+out/
+next-env.d.ts
+
+# Environment & Secrets
+.env
+.env*.local
+!.env.example
+
+# Local Embedded Postgres & Backups
+.local-pg/
+.pg-local.pid
+backups/
+
+# Testing
+playwright-report/
+test-results/
+coverage/
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+*.log

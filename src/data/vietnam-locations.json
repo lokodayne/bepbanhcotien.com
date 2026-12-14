@@ -1,0 +1,69 @@
+{
+  "provinces": [
+    {
+      "name": "TP. Hồ Chí Minh",
+      "wards": [
+        "Phường Sài Gòn (Quận 1)",
+        "Phường Bến Nghé",
+        "Phường Bến Thành",
+        "Phường Đa Kao",
+        "Phường Tân Định",
+        "Phường Võ Thị Sáu (Quận 3)",
+        "Phường Thảo Điền (TP. Thủ Đức)",
+        "Phường An Phú",
+        "Phường Phú Mỹ Hưng / Tân Phong (Quận 7)",
+        "Phường Bình Thạnh",
+        "Phường Phú Nhuận",
+        "Phường Tân Bình",
+        "Phường Gò Vấp"
+      ]
+    },
+    {
+      "name": "Hà Nội",
+      "wards": [
+        "Phường Hoàn Kiếm",
+        "Phường Ba Đình",
+        "Phường Đống Đa",
+        "Phường Hai Bà Trưng",
+        "Phường Cầu Giấy",
+        "Phường Tây Hồ",
+        "Phường Thanh Xuân"
+      ]
+    },
+    {
+      "name": "Đà Nẵng",
+      "wards": [
+        "Phường Hải Châu",
+        "Phường Thanh Khê",
+        "Phường Sơn Trà",
+        "Phường Ngũ Hành Sơn",
+        "Phường Cẩm Lệ"
+      ]
+    },
+    {
+      "name": "Bình Dương",
+      "wards": [
+        "Phường Phú Cường (Thủ Dầu Một)",
+        "Phường Chánh Nghĩa",
+        "Phường Dĩ An",
+        "Phường Thuận Giao"
+      ]
+    },
+    {
+      "name": "Đồng Nai",
+      "wards": [
+        "Phường Quyết Thắng (Biên Hòa)",
+        "Phường Tân Hiệp",
+        "Phường Long Bình"
+      ]
+    },
+    {
+      "name": "Cần Thơ",
+      "wards": [
+        "Phường Tân An (Ninh Kiều)",
+        "Phường Xuân Khánh",
+        "Phường Hưng Lợi"
+      ]
+    }
+  ]
+}
