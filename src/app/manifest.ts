@@ -7,7 +7,7 @@ export default function manifest(): MetadataRoute.Manifest {
     short_name: "Bếp Cô Tiên",
     description:
       "Đặt 14 món bánh thủ công Homemade Flavors tại Bếp Bánh Cô Tiên. Thanh toán VietQR, thông báo trạng thái đơn hàng theo thời gian thực.",
-    start_url: "/?source=pwa",
+    start_url: "/login?source=pwa",
     scope: "/",
     display: "standalone",
     background_color: "#FFF9F5",

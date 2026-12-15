@@ -1,6 +1,6 @@
 "use client";
 
-import React, { Suspense, useState } from "react";
+import React, { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Eye, EyeOff } from "lucide-react";
@@ -12,7 +12,21 @@ function LoginForm() {
   const searchParams = useSearchParams();
   const nextUrl = searchParams.get("next") || "";
   const oauthErr = searchParams.get("error");
-  const { refreshUser, refreshCart, toast } = useApp();
+  const { user, authLoading, refreshUser, refreshCart, toast } = useApp();
+
+  // If user is already logged in (e.g. launching installed PWA at /login?source=pwa), route straight into the app
+  useEffect(() => {
+    if (authLoading || !user) return;
+    if (user.mustChangePassword) {
+      router.replace("/founder/security");
+    } else if (nextUrl) {
+      router.replace(nextUrl);
+    } else if (user.role !== "CUSTOMER") {
+      router.replace("/founder");
+    } else {
+      router.replace("/dashboard");
+    }
+  }, [authLoading, user, nextUrl, router]);
 
   const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");

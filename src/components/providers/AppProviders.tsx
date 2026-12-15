@@ -5,6 +5,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { vi } from "@/lib/i18n/vi";
 import { en } from "@/lib/i18n/en";
 import { PwaNotificationGate } from "@/components/pwa/PwaNotificationGate";
+import { MobilePwaGate } from "@/components/pwa/MobilePwaGate";
 import {
   getNotificationPermissionState,
   markInstalledPwaSession,
@@ -201,6 +202,13 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
       }}
     >
       {children}
+      <MobilePwaGate
+        isAuthenticated={Boolean(user)}
+        authLoading={authLoading}
+        canInstallPwa={Boolean(installPrompt)}
+        triggerInstallPwa={triggerInstallPwa}
+        toast={toast}
+      />
       <PwaNotificationGate
         isAuthenticated={Boolean(user)}
         onEnabled={() => toast("Đã bật thông báo thành công.", "success")}
