@@ -2,6 +2,8 @@ import { Client, Databases, ID, Query } from "node-appwrite";
 
 const COLLECTION_MAP = {
   user: "users",
+  authAccount: "auth_accounts",
+  pendingAccountLink: "pending_account_links",
   customerProfile: "customer_profiles",
   address: "addresses",
   session: "sessions",
@@ -231,6 +233,8 @@ async function hydrateIncludes(
     await attach("inventory", "inventory", "productId", false);
     await attach("images", "productImage", "productId", true);
     await attach("imageVersions", "productImageVersion", "productId", true);
+  } else if (model === "authAccount") {
+    await attach("user", "user", "id", false, "userId");
   } else if (model === "user") {
     await attach("profile", "customerProfile", "userId", false);
     await attach("rewardAccount", "rewardAccount", "userId", false);

@@ -146,14 +146,15 @@ export async function GET(req: NextRequest) {
         role: "CUSTOMER",
         status: "ACTIVE",
         emailVerifiedAt: new Date(),
-        authAccounts: {
-          create: { provider: "GOOGLE", providerAccountId: profile.sub },
-        },
-        customerProfile: { create: {} },
-        rewardAccount: { create: { balancePoints: 0 } },
-        notificationPreference: { create: {} },
       },
     });
+
+    await prisma.authAccount.create({
+      data: { userId: newUser.id, provider: "GOOGLE", providerAccountId: profile.sub },
+    });
+    await prisma.customerProfile.create({ data: { userId: newUser.id } });
+    await prisma.rewardAccount.create({ data: { userId: newUser.id, balancePoints: 0 } });
+    await prisma.notificationPreference.create({ data: { userId: newUser.id } });
 
     await grantWelcomeGiftsOnce(newUser.id);
 
