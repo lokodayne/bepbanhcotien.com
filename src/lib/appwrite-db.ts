@@ -62,7 +62,7 @@ const DATE_FIELDS = new Set([
   "resetAt",
 ]);
 
-const NO_CREATED_AT = new Set(["inventory", "rewardAccount", "notificationPreference", "staffRole", "storeSettings", "deliveryConfiguration", "rateLimitBucket"]);
+const NO_CREATED_AT = new Set(["inventory", "rewardAccount", "notificationPreference", "staffRole", "storeSettings", "deliveryConfiguration", "rateLimitBucket", "welcomeGiftGrant"]);
 const NO_UPDATED_AT = new Set(["session", "passwordResetToken", "productImageVersion", "paymentTransaction", "voucherRedemption", "welcomeGiftGrant", "rewardTransaction", "notification", "pushSubscription", "feedback", "staffRole", "auditLog", "authAccount", "pendingAccountLink", "orderItem", "rateLimitBucket"]);
 
 function getAppwrite() {
@@ -102,6 +102,7 @@ function toDocData(model: ModelName, data: Record<string, unknown>, isCreate = f
     }
   }
   if (isCreate && out.createdAt === undefined && !NO_CREATED_AT.has(model)) out.createdAt = nowIso;
+  if (isCreate && model === "welcomeGiftGrant" && out.grantedAt === undefined) out.grantedAt = nowIso;
   if (out.updatedAt === undefined && !NO_UPDATED_AT.has(model)) out.updatedAt = nowIso;
   return out;
 }
