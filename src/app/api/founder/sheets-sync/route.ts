@@ -16,7 +16,7 @@ export async function GET(req: NextRequest) {
       prisma.user.findMany({
         where: { deletedAt: null },
         orderBy: { createdAt: "desc" },
-        include: { profile: true, rewardAccount: true },
+        include: { customerProfile: true, rewardAccount: true },
       }),
       prisma.order.findMany({
         orderBy: { createdAt: "desc" },
@@ -53,9 +53,9 @@ export async function GET(req: NextRequest) {
         paymentStatus: o.paymentStatus,
         recipientName: o.recipientName,
         recipientPhone: o.recipientPhone,
-        address: `${o.shippingDetail}, ${o.shippingWard}, ${o.shippingProvince}`,
+        address: `${(o as unknown as { streetDetail?: string; shippingDetail?: string }).streetDetail || (o as unknown as { shippingDetail?: string }).shippingDetail || ""}, ${(o as unknown as { ward?: string; shippingWard?: string }).ward || (o as unknown as { shippingWard?: string }).shippingWard || ""}, ${(o as unknown as { province?: string; shippingProvince?: string }).province || (o as unknown as { shippingProvince?: string }).shippingProvince || ""}`,
         totalVnd: o.totalVnd,
-        voucherCode: o.voucherCode || "",
+        voucherCode: (o as unknown as { voucherCode?: string; voucherId?: string }).voucherCode || "",
         itemsSummary: ((o as unknown as { items?: Array<{ productName: string; quantity: number }> }).items || [])
           .map((i) => `${i.productName} x${i.quantity}`)
           .join("; "),
@@ -74,7 +74,7 @@ export async function GET(req: NextRequest) {
         title: v.title,
         discountType: v.discountType,
         discountValue: v.discountValue,
-        usedCount: v.usedCount,
+        usedCount: (v as unknown as { usedCount?: number }).usedCount ?? 0,
         isActive: v.isActive,
         expiresAt: v.expiresAt,
       })),

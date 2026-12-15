@@ -101,7 +101,7 @@ export async function POST(req: NextRequest) {
     });
 
     await prisma.authAccount.create({
-      data: { userId: user.id, provider: parsed.phone ? "PHONE" : "EMAIL", providerAccountId: parsed.phone || effectiveEmail },
+      data: { userId: user.id, provider: "EMAIL", providerAccountId: parsed.phone || effectiveEmail },
     });
     await prisma.customerProfile.create({ data: { userId: user.id, appearance: "light" } });
     await prisma.rewardAccount.create({ data: { userId: user.id, balancePoints: 0 } });
