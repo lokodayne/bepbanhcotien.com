@@ -104,7 +104,7 @@ export async function POST(req: NextRequest) {
       data: { userId: user.id, provider: "EMAIL", providerAccountId: parsed.phone || effectiveEmail },
     });
     await prisma.customerProfile.create({ data: { userId: user.id, appearance: "light" } });
-    await prisma.rewardAccount.create({ data: { userId: user.id, balancePoints: 0 } });
+    await prisma.rewardAccount.create({ data: { userId: user.id, balance: 0 } as never });
     await prisma.notificationPreference.create({ data: { userId: user.id } });
 
     const giftResult = await grantWelcomeGiftsOnce(user.id);

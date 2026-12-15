@@ -2,6 +2,7 @@ import { Client, Databases, ID, Query } from "node-appwrite";
 
 const COLLECTION_MAP = {
   user: "users",
+  rateLimitBucket: "rate_limit_entries",
   authAccount: "auth_accounts",
   pendingAccountLink: "pending_account_links",
   customerProfile: "customer_profiles",
@@ -58,7 +59,11 @@ const DATE_FIELDS = new Set([
   "grantedAt",
   "readAt",
   "resolvedAt",
+  "resetAt",
 ]);
+
+const NO_CREATED_AT = new Set(["inventory", "rewardAccount", "notificationPreference", "staffRole", "storeSettings", "deliveryConfiguration", "rateLimitBucket"]);
+const NO_UPDATED_AT = new Set(["session", "passwordResetToken", "productImageVersion", "paymentTransaction", "voucherRedemption", "welcomeGiftGrant", "rewardTransaction", "notification", "pushSubscription", "feedback", "staffRole", "auditLog", "authAccount", "pendingAccountLink", "orderItem", "rateLimitBucket"]);
 
 function getAppwrite() {
   const endpoint = process.env.APPWRITE_ENDPOINT || "https://sgp.cloud.appwrite.io/v1";
@@ -82,7 +87,7 @@ function fromDoc(doc: Record<string, unknown>): Record<string, unknown> {
   return out;
 }
 
-function toDocData(data: Record<string, unknown>, isCreate = false): Record<string, unknown> {
+function toDocData(model: ModelName, data: Record<string, unknown>, isCreate = false): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   const nowIso = new Date().toISOString();
   for (const [k, v] of Object.entries(data)) {
@@ -96,8 +101,8 @@ function toDocData(data: Record<string, unknown>, isCreate = false): Record<stri
       out[k] = v;
     }
   }
-  if (isCreate && out.createdAt === undefined) out.createdAt = nowIso;
-  if (out.updatedAt === undefined) out.updatedAt = nowIso;
+  if (isCreate && out.createdAt === undefined && !NO_CREATED_AT.has(model)) out.createdAt = nowIso;
+  if (out.updatedAt === undefined && !NO_UPDATED_AT.has(model)) out.updatedAt = nowIso;
   return out;
 }
 
@@ -296,7 +301,7 @@ function createModelDelegate(model: ModelName) {
   const create = async (args: { data: Record<string, unknown>; include?: Record<string, unknown> }) => {
     const { db, databaseId } = getAppwrite();
     const docId = (args.data.id as string) || ID.unique();
-    const payload = toDocData(args.data, true);
+    const payload = toDocData(model, args.data, true);
     const created = await db.createDocument(databaseId, colId, docId, payload);
     const row = fromDoc(created as unknown as Record<string, unknown>);
     if (args.include) {
@@ -309,7 +314,7 @@ function createModelDelegate(model: ModelName) {
     const existing = await findUnique({ where: args.where });
     if (!existing) throw new Error(`Record not found in ${colId}`);
     const { db, databaseId } = getAppwrite();
-    const payload = toDocData(args.data, false);
+    const payload = toDocData(model, args.data, false);
     // Handle { increment: N } / { decrement: N }
     for (const [k, v] of Object.entries(args.data)) {
       if (v && typeof v === "object" && !(v instanceof Date)) {
@@ -327,7 +332,7 @@ function createModelDelegate(model: ModelName) {
   const updateMany = async (args: { where?: Record<string, unknown>; data: Record<string, unknown> }) => {
     const rows = await findMany({ where: args.where });
     const { db, databaseId } = getAppwrite();
-    const payload = toDocData(args.data, false);
+    const payload = toDocData(model, args.data, false);
     for (const r of rows) {
       await db.updateDocument(databaseId, colId, String(r.id), payload);
     }
@@ -395,6 +400,7 @@ export const appwritePrisma = new Proxy(
     $transaction: async <T>(fn: (tx: unknown) => Promise<T>): Promise<T> => {
       return fn(appwritePrisma);
     },
+    $connect: async () => {},
     $disconnect: async () => {},
   } as Record<string, unknown>,
   {
