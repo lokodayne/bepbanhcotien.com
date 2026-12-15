@@ -10,11 +10,21 @@ import { writeAuditLog } from "@/lib/audit";
 
 export const runtime = "nodejs";
 
-const LoginSchema = z.object({
-  email: z.string().trim().email("Email không hợp lệ.").toLowerCase(),
-  password: z.string().min(1, "Vui lòng nhập mật khẩu."),
-  rememberMe: z.boolean().optional(),
-});
+function normalizePhone(raw: string): string {
+  return raw.replace(/[\s.\-()]/g, "").replace(/^\+84/, "0");
+}
+
+const LoginSchema = z
+  .object({
+    phone: z.string().trim().optional(),
+    email: z.string().trim().toLowerCase().optional(),
+    password: z.string().min(1, "Vui lòng nhập mật khẩu."),
+    rememberMe: z.boolean().optional(),
+  })
+  .refine((d) => Boolean(d.phone || d.email), {
+    message: "Vui lòng nhập số điện thoại.",
+    path: ["phone"],
+  });
 
 export async function POST(req: NextRequest) {
   try {
@@ -23,7 +33,11 @@ export async function POST(req: NextRequest) {
     const body = await req.json();
     const parsed = LoginSchema.parse(body);
 
-    const rl = await checkRateLimit(`login:${ip}:${parsed.email}`, 12, 15 * 60 * 1000);
+    const rawIdent = (parsed.phone || parsed.email || "").trim();
+    const isEmail = rawIdent.includes("@");
+    const ident = isEmail ? rawIdent.toLowerCase() : normalizePhone(rawIdent);
+
+    const rl = await checkRateLimit(`login:${ip}:${ident}`, 12, 15 * 60 * 1000);
     if (!rl.allowed) {
       return jsonError(
         "Quá nhiều lần đăng nhập thất bại. Vui lòng thử lại sau 15 phút.",
@@ -32,9 +46,11 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const user = await prisma.user.findUnique({ where: { email: parsed.email } });
+    const user = isEmail
+      ? await prisma.user.findUnique({ where: { email: ident } })
+      : await prisma.user.findFirst({ where: { phone: ident } });
     if (!user || user.deletedAt || !user.passwordHash) {
-      return jsonError("Email hoặc mật khẩu không đúng.", 401, "INVALID_CREDENTIALS");
+      return jsonError("Số điện thoại hoặc mật khẩu không đúng.", 401, "INVALID_CREDENTIALS");
     }
 
     if (user.lockedUntil && user.lockedUntil > new Date()) {

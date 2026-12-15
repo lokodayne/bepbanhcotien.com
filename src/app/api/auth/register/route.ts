@@ -11,15 +11,30 @@ import { writeAuditLog } from "@/lib/audit";
 
 export const runtime = "nodejs";
 
+function normalizePhone(raw: string): string {
+  const digits = raw.replace(/[\s.\-()]/g, "").replace(/^\+84/, "0");
+  return digits;
+}
+
 const RegisterSchema = z
   .object({
     name: z.string().trim().min(2, "Họ tên tối thiểu 2 ký tự.").max(80),
-    email: z.string().trim().email("Email không hợp lệ.").toLowerCase(),
+    phone: z
+      .string()
+      .trim()
+      .transform(normalizePhone)
+      .refine((v) => /^0[35789]\d{8}$/.test(v), "Số điện thoại Việt Nam không hợp lệ (10 số, bắt đầu bằng 03/05/07/08/09).")
+      .optional(),
+    email: z.string().trim().email("Email không hợp lệ.").toLowerCase().optional(),
     password: z.string().min(8, "Mật khẩu tối thiểu 8 ký tự.").max(128),
     confirmPassword: z.string(),
     acceptTerms: z.literal(true, {
       errorMap: () => ({ message: "Vui lòng đồng ý điều khoản sử dụng." }),
     }),
+  })
+  .refine((d) => Boolean(d.phone || d.email), {
+    message: "Vui lòng nhập số điện thoại.",
+    path: ["phone"],
   })
   .refine((d) => d.password === d.confirmPassword, {
     message: "Mật khẩu nhập lại không khớp.",
@@ -42,17 +57,29 @@ export async function POST(req: NextRequest) {
     const body = await req.json();
     const parsed = RegisterSchema.parse(body);
 
+    const effectiveEmail = parsed.email || `${parsed.phone}@phone.bepbanhcotien.local`;
     const founderEmail = (process.env.FOUNDER_EMAIL || "admin@bepbanhcotien.com")
       .trim()
       .toLowerCase();
-    if (parsed.email === founderEmail) {
-      return jsonError("Email này không thể đăng ký công khai.", 403, "FORBIDDEN_EMAIL");
+    if (effectiveEmail === founderEmail) {
+      return jsonError("Tài khoản này không thể đăng ký công khai.", 403, "FORBIDDEN_EMAIL");
     }
 
-    const existing = await prisma.user.findUnique({ where: { email: parsed.email } });
+    if (parsed.phone) {
+      const existingPhone = await prisma.user.findFirst({ where: { phone: parsed.phone } });
+      if (existingPhone) {
+        return jsonError(
+          "Số điện thoại này đã được đăng ký. Vui lòng đăng nhập.",
+          409,
+          "PHONE_EXISTS"
+        );
+      }
+    }
+
+    const existing = await prisma.user.findUnique({ where: { email: effectiveEmail } });
     if (existing) {
       return jsonError(
-        "Email này đã được sử dụng. Vui lòng đăng nhập hoặc dùng email khác.",
+        "Tài khoản này đã tồn tại. Vui lòng đăng nhập.",
         409,
         "EMAIL_EXISTS"
       );
@@ -63,20 +90,22 @@ export async function POST(req: NextRequest) {
 
     const user = await prisma.user.create({
       data: {
-        email: parsed.email,
+        email: effectiveEmail,
+        phone: parsed.phone || null,
         name: parsed.name,
         role: "CUSTOMER",
         status: "ACTIVE",
         passwordHash,
         emailVerifiedAt: now,
-        authAccounts: {
-          create: { provider: "EMAIL", providerAccountId: parsed.email },
-        },
-        customerProfile: { create: { appearance: "light" } },
-        rewardAccount: { create: { balancePoints: 0 } },
-        notificationPreference: { create: {} },
       },
     });
+
+    await prisma.authAccount.create({
+      data: { userId: user.id, provider: parsed.phone ? "PHONE" : "EMAIL", providerAccountId: parsed.phone || effectiveEmail },
+    });
+    await prisma.customerProfile.create({ data: { userId: user.id, appearance: "light" } });
+    await prisma.rewardAccount.create({ data: { userId: user.id, balancePoints: 0 } });
+    await prisma.notificationPreference.create({ data: { userId: user.id } });
 
     const giftResult = await grantWelcomeGiftsOnce(user.id);
 

@@ -4,7 +4,7 @@ import React, { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Eye, EyeOff } from "lucide-react";
-import { GoogleIcon, LoopliAuthShell } from "@/components/auth/LoopliAuthShell";
+import { LoopliAuthShell } from "@/components/auth/LoopliAuthShell";
 import { useApp } from "@/components/providers/AppProviders";
 
 export default function RegisterPage() {
@@ -12,7 +12,7 @@ export default function RegisterPage() {
   const { refreshUser, refreshCart, toast } = useApp();
 
   const [name, setName] = useState("");
-  const [email, setEmail] = useState("");
+  const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [acceptTerms, setAcceptTerms] = useState(true);
@@ -28,7 +28,7 @@ export default function RegisterPage() {
       const res = await fetch("/api/auth/register", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name, email, password, confirmPassword, acceptTerms }),
+        body: JSON.stringify({ name, phone, password, confirmPassword, acceptTerms }),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -78,16 +78,17 @@ export default function RegisterPage() {
         </div>
 
         <div>
-          <label htmlFor="reg-email" className="block text-[14px] font-bold text-[#10083F] mb-1">
-            Địa chỉ email
+          <label htmlFor="reg-phone" className="block text-[14px] font-bold text-[#10083F] mb-1">
+            Số điện thoại
           </label>
           <input
-            id="reg-email"
-            type="email"
+            id="reg-phone"
+            type="tel"
             required
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            placeholder="tenban@gmail.com"
+            autoComplete="tel"
+            value={phone}
+            onChange={(e) => setPhone(e.target.value)}
+            placeholder="0989 223 122"
             className="w-full rounded-[14px] border border-[#DDD5E4] bg-white px-4 py-2.5 text-[15.5px] text-[#10083F] outline-none focus:border-[#10083F] focus:ring-3 focus:ring-[#F6DDE0]"
           />
         </div>
@@ -159,20 +160,6 @@ export default function RegisterPage() {
           {loading ? "Đang tạo tài khoản..." : "Tạo tài khoản"}
         </button>
       </form>
-
-      <div className="my-5 flex items-center gap-3.5">
-        <div className="h-px flex-1 bg-[#E6E1EE]" />
-        <span className="text-xs font-semibold text-[#58506B]">Hoặc</span>
-        <div className="h-px flex-1 bg-[#E6E1EE]" />
-      </div>
-
-      <a
-        href="/api/auth/google"
-        className="flex w-full min-h-[48px] items-center justify-center gap-2.5 rounded-full border border-[#DDD5E4] bg-white py-3 text-[15.5px] font-bold text-[#10083F] transition hover:bg-[#FFF9F5]"
-      >
-        <GoogleIcon />
-        Đăng ký bằng Google
-      </a>
 
       <p className="mt-5 text-center text-sm text-[#3E3752]">
         Đã có tài khoản?{" "}

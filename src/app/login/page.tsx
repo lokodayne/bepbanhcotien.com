@@ -4,7 +4,7 @@ import React, { Suspense, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Eye, EyeOff } from "lucide-react";
-import { GoogleIcon, LoopliAuthShell } from "@/components/auth/LoopliAuthShell";
+import { LoopliAuthShell } from "@/components/auth/LoopliAuthShell";
 import { useApp } from "@/components/providers/AppProviders";
 
 function LoginForm() {
@@ -14,21 +14,13 @@ function LoginForm() {
   const oauthErr = searchParams.get("error");
   const { refreshUser, refreshCart, toast } = useApp();
 
-  const [email, setEmail] = useState("");
+  const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
   const [rememberMe, setRememberMe] = useState(true);
   const [showPass, setShowPass] = useState(false);
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState(
-    oauthErr === "google_cancelled"
-      ? "Bạn đã hủy đăng nhập Google."
-      : oauthErr === "google_not_configured"
-      ? "Đăng nhập bằng Google chưa được kích hoạt trên máy chủ này."
-      : oauthErr === "founder_google_blocked"
-      ? "Tài khoản quản trị cần đăng nhập bằng email và mật khẩu."
-      : oauthErr
-      ? "Đăng nhập Google không thành công. Vui lòng thử lại."
-      : ""
+    oauthErr ? "Đăng nhập không thành công. Vui lòng thử lại." : ""
   );
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -40,7 +32,7 @@ function LoginForm() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          email,
+          phone,
           password,
           rememberMe,
         }),
@@ -85,17 +77,17 @@ function LoginForm() {
 
       <form onSubmit={handleSubmit} className="space-y-4">
         <div>
-          <label htmlFor="login-email" className="block text-[14px] font-bold text-[#10083F] mb-1.5">
-            Địa chỉ email
+          <label htmlFor="login-phone" className="block text-[14px] font-bold text-[#10083F] mb-1.5">
+            Số điện thoại
           </label>
           <input
-            id="login-email"
-            type="email"
+            id="login-phone"
+            type="text"
             required
-            autoComplete="email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            placeholder="tenban@gmail.com"
+            autoComplete="tel"
+            value={phone}
+            onChange={(e) => setPhone(e.target.value)}
+            placeholder="0989 223 122"
             className="w-full rounded-[14px] border border-[#DDD5E4] bg-white px-4 py-3 text-[15.5px] text-[#10083F] outline-none transition focus:border-[#10083F] focus:ring-3 focus:ring-[#F6DDE0]"
           />
         </div>
@@ -149,20 +141,6 @@ function LoginForm() {
           {loading ? "Đang đăng nhập..." : "Đăng nhập"}
         </button>
       </form>
-
-      <div className="my-5 flex items-center gap-3.5">
-        <div className="h-px flex-1 bg-[#E6E1EE]" />
-        <span className="text-xs font-semibold text-[#58506B]">Hoặc</span>
-        <div className="h-px flex-1 bg-[#E6E1EE]" />
-      </div>
-
-      <a
-        href="/api/auth/google"
-        className="flex w-full min-h-[48px] items-center justify-center gap-2.5 rounded-full border border-[#DDD5E4] bg-white py-3 text-[15.5px] font-bold text-[#10083F] transition hover:bg-[#FFF9F5]"
-      >
-        <GoogleIcon />
-        Đăng nhập bằng Google
-      </a>
 
       <p className="mt-5 text-center text-sm text-[#3E3752]">
         Chưa có tài khoản?{" "}
