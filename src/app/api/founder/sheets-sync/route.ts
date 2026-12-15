@@ -30,43 +30,56 @@ export async function GET(req: NextRequest) {
       prisma.voucher.findMany({
         where: { deletedAt: null },
         orderBy: { createdAt: "desc" },
+        include: { _count: { select: { redemptions: true } } },
       }),
     ]);
 
+    // Aggregate real order count & paid spending per user directly from Orders
+    const statsByUser = new Map<string, { orders: number; spentVnd: number }>();
+    for (const o of orders) {
+      const st = statsByUser.get(o.userId) || { orders: 0, spentVnd: 0 };
+      st.orders += 1;
+      if (o.paymentStatus === "PAID") st.spentVnd += o.totalVnd;
+      statsByUser.set(o.userId, st);
+    }
+
     return jsonOk({
       syncedAt: new Date().toISOString(),
-      users: users.map((u) => ({
-        id: u.id,
-        name: u.name,
-        phone: u.phone || "",
-        email: u.email,
-        role: u.role,
-        status: u.status,
-        totalOrders: (u as unknown as { profile?: { totalOrders?: number } }).profile?.totalOrders ?? 0,
-        totalSpentVnd: (u as unknown as { profile?: { totalSpentVnd?: number } }).profile?.totalSpentVnd ?? 0,
-        rewardPoints: (u as unknown as { rewardAccount?: { balance?: number } }).rewardAccount?.balance ?? 0,
-        createdAt: u.createdAt,
-      })),
+      users: users.map((u) => {
+        const st = statsByUser.get(u.id) || { orders: 0, spentVnd: 0 };
+        return {
+          id: u.id,
+          name: u.name,
+          phone: u.phone || "",
+          email: u.email,
+          role: u.role,
+          status: u.status,
+          totalOrders: st.orders,
+          totalSpentVnd: st.spentVnd,
+          rewardPoints: u.rewardAccount?.balancePoints ?? 0,
+          createdAt: u.createdAt,
+        };
+      }),
       orders: orders.map((o) => ({
         orderCode: o.orderCode,
         status: o.status,
         paymentStatus: o.paymentStatus,
         recipientName: o.recipientName,
         recipientPhone: o.recipientPhone,
-        address: `${(o as unknown as { streetDetail?: string; shippingDetail?: string }).streetDetail || (o as unknown as { shippingDetail?: string }).shippingDetail || ""}, ${(o as unknown as { ward?: string; shippingWard?: string }).ward || (o as unknown as { shippingWard?: string }).shippingWard || ""}, ${(o as unknown as { province?: string; shippingProvince?: string }).province || (o as unknown as { shippingProvince?: string }).shippingProvince || ""}`,
+        address: [o.streetAddress, o.ward, o.province].filter(Boolean).join(", "),
         totalVnd: o.totalVnd,
-        voucherCode: (o as unknown as { voucherCode?: string; voucherId?: string }).voucherCode || "",
-        itemsSummary: ((o as unknown as { items?: Array<{ productName: string; quantity: number }> }).items || [])
-          .map((i) => `${i.productName} x${i.quantity}`)
+        voucherCode: o.voucherCodeSnapshot || "",
+        itemsSummary: o.items
+          .map((i) => `${i.productNameSnapshot} x${i.quantity}`)
           .join("; "),
         createdAt: o.createdAt,
       })),
       products: products.map((p) => ({
         slug: p.slug,
         name: p.name,
-        category: (p as unknown as { category?: { name?: string } }).category?.name || "",
+        category: p.category?.name || "",
         priceVnd: p.priceVnd,
-        stock: (p as unknown as { inventory?: { stock?: number } }).inventory?.stock ?? 0,
+        stock: p.inventory?.stock ?? 0,
         isVisible: p.isVisible,
       })),
       vouchers: vouchers.map((v) => ({
@@ -74,7 +87,7 @@ export async function GET(req: NextRequest) {
         title: v.title,
         discountType: v.discountType,
         discountValue: v.discountValue,
-        usedCount: (v as unknown as { usedCount?: number }).usedCount ?? 0,
+        usedCount: v._count?.redemptions ?? 0,
         isActive: v.isActive,
         expiresAt: v.expiresAt,
       })),
