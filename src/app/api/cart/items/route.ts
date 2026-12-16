@@ -16,15 +16,16 @@ export async function POST(req: NextRequest) {
     assertCsrf(req);
     const { productId, quantity } = AddItemSchema.parse(await req.json());
 
-    const product = await prisma.product.findFirst({
-      where: { id: productId, isVisible: true, deletedAt: null },
-      include: { inventory: true },
-    });
+    const [product, cart] = await Promise.all([
+      prisma.product.findFirst({
+        where: { id: productId, isVisible: true, deletedAt: null },
+        include: { inventory: true },
+      }),
+      resolveOrCreateCart(true),
+    ]);
     if (!product) {
       return jsonError("Sản phẩm không tồn tại hoặc tạm ngừng bán.", 404, "PRODUCT_NOT_FOUND");
     }
-
-    const cart = await resolveOrCreateCart(true);
     if (!cart) {
       return jsonError("Không thể khởi tạo giỏ hàng.", 500, "CART_ERROR");
     }
@@ -48,7 +49,12 @@ export async function POST(req: NextRequest) {
       update: { quantity: nextQty },
     });
 
-    return jsonOk({ item }, 201);
+    const agg = await prisma.cartItem.aggregate({
+      where: { cartId: cart.id },
+      _sum: { quantity: true },
+    });
+
+    return jsonOk({ item, itemCount: agg._sum.quantity || 0 }, 201);
   } catch (err) {
     return handleApiError(err);
   }

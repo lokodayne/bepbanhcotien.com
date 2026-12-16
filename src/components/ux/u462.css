@@ -87,25 +87,7 @@
   text-overflow: ellipsis;
 }
 .u462-txt span {
-  background: linear-gradient(
-    90deg,
-    var(--ux-ink-3) 0%,
-    var(--ux-ink) 45%,
-    var(--ux-ink-3) 90%
-  );
-  background-size: 220% 100%;
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  animation: u462-shim 2.8s linear infinite;
-}
-@keyframes u462-shim {
-  from {
-    background-position: 100% 0;
-  }
-  to {
-    background-position: -120% 0;
-  }
+  color: var(--ux-ink-2);
 }
 .u462-knob {
   position: relative;
@@ -131,7 +113,7 @@
   box-shadow: 0 10px 22px -4px var(--ux-shadow);
 }
 .u462-tr.is-back .u462-knob {
-  transition: transform 0.52s var(--ux-spring);
+  transition: transform 0.28s var(--ux-ease);
 }
 .u462-knob svg {
   width: 21px;

@@ -96,16 +96,6 @@
   background: var(--ux-ink);
   color: var(--ux-surface);
   box-shadow: 0 0 0 5px var(--ux-accent-soft);
-  animation: u444-breathe 2.4s ease-in-out infinite;
-}
-@keyframes u444-breathe {
-  0%,
-  100% {
-    box-shadow: 0 0 0 4px var(--ux-accent-soft);
-  }
-  50% {
-    box-shadow: 0 0 0 8px var(--ux-accent-soft);
-  }
 }
 .u444-step.is-done .u444-node {
   background: var(--ux-mint);

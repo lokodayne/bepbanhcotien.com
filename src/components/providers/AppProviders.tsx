@@ -44,6 +44,8 @@ interface AppContextValue {
   authLoading: boolean;
   refreshUser: () => Promise<void>;
   cartCount: number;
+  setCartCountDirect: (count: number) => void;
+  bumpCartCount: (delta: number) => void;
   refreshCart: () => Promise<void>;
   lang: "vi" | "en";
   setLang: (l: "vi" | "en") => void;
@@ -96,6 +98,10 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
     } finally {
       setAuthLoading(false);
     }
+  }, []);
+
+  const bumpCartCount = useCallback((delta: number) => {
+    setCartCount((c) => Math.max(0, c + delta));
   }, []);
 
   const refreshCart = useCallback(async () => {
@@ -191,6 +197,8 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
         authLoading,
         refreshUser,
         cartCount,
+        setCartCountDirect: setCartCount,
+        bumpCartCount,
         refreshCart,
         lang,
         setLang: setLangState,

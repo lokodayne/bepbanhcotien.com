@@ -30,7 +30,7 @@ export interface ProductCardData {
 }
 
 export function ProductCard({ product }: { product: ProductCardData }) {
-  const { refreshCart, toast } = useApp();
+  const { bumpCartCount, setCartCountDirect, toast } = useApp();
   const imgRef = useRef<HTMLImageElement | null>(null);
   const [adding, setAdding] = useState(false);
   const [justAdded, setJustAdded] = useState(false);
@@ -45,7 +45,7 @@ export function ProductCard({ product }: { product: ProductCardData }) {
     if (next) {
       setBursting(false);
       window.requestAnimationFrame(() => setBursting(true));
-      window.setTimeout(() => setBursting(false), 620);
+      window.setTimeout(() => setBursting(false), 450);
       toast(`Đã lưu "${product.name}" vào yêu thích`, "info");
     }
   };
@@ -53,8 +53,18 @@ export function ProductCard({ product }: { product: ProductCardData }) {
   const handleAdd = async (e: React.MouseEvent<HTMLButtonElement>) => {
     e.preventDefault();
     e.stopPropagation();
-    if (!product.inStock) return;
+    if (!product.inStock || adding) return;
+
+    // 0ms Optimistic UI: animate & bump badge immediately without waiting for network
     setAdding(true);
+    setJustAdded(true);
+    bumpCartCount(1);
+    launchFlyToCart(
+      imgRef.current || e.currentTarget,
+      product.primaryImage?.thumbUrl || product.primaryImage?.url || "/brand/logo.png"
+    );
+    const resetTimer = window.setTimeout(() => setJustAdded(false), 1100);
+
     try {
       const res = await fetch("/api/cart/items", {
         method: "POST",
@@ -63,17 +73,20 @@ export function ProductCard({ product }: { product: ProductCardData }) {
       });
       const data = await res.json();
       if (!res.ok) {
+        window.clearTimeout(resetTimer);
+        setJustAdded(false);
+        bumpCartCount(-1);
         toast(data.error || "Không thể thêm vào giỏ hàng.", "error");
         return;
       }
-      launchFlyToCart(
-        imgRef.current || e.currentTarget,
-        product.primaryImage?.thumbUrl || product.primaryImage?.url || "/brand/logo.png"
-      );
-      await refreshCart();
-      setJustAdded(true);
-      setTimeout(() => setJustAdded(false), 1400);
-      toast(`Đã thêm "${product.name}" vào giỏ hàng`, "success");
+      if (typeof data.itemCount === "number") {
+        setCartCountDirect(data.itemCount);
+      }
+    } catch {
+      window.clearTimeout(resetTimer);
+      setJustAdded(false);
+      bumpCartCount(-1);
+      toast("Mất kết nối. Vui lòng thử lại.", "error");
     } finally {
       setAdding(false);
     }

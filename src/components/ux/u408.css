@@ -105,8 +105,8 @@
   pointer-events: none;
   z-index: 60;
   transition:
-    opacity 0.18s var(--ux-ease),
-    transform 0.4s var(--ux-spring);
+    opacity 0.14s var(--ux-ease),
+    transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
 }
 .u408.is-open .u408-pop {
   opacity: 1;
@@ -155,10 +155,10 @@
   opacity: 0;
   transform: translateY(-5px);
   transition:
-    background 0.16s,
-    color 0.16s,
-    opacity 0.22s var(--ux-ease) var(--d, 0ms),
-    transform 0.36s var(--ux-spring) var(--d, 0ms);
+    background 0.12s,
+    color 0.12s,
+    opacity 0.16s var(--ux-ease) var(--d, 0ms),
+    transform 0.22s cubic-bezier(0.22, 1, 0.36, 1) var(--d, 0ms);
 }
 .u408.is-open .u408-item {
   opacity: 1;

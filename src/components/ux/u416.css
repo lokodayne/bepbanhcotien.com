@@ -42,9 +42,10 @@
   box-shadow: 0 4px 12px -4px var(--ux-shadow);
   pointer-events: none;
   z-index: 1;
+  will-change: transform, width;
   transition:
-    transform 0.42s var(--ux-spring),
-    width 0.42s var(--ux-spring);
+    transform 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+    width 0.24s cubic-bezier(0.22, 1, 0.36, 1);
 }
 .dark .u416-thumb {
   background: #f6dde0;

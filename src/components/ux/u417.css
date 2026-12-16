@@ -18,7 +18,7 @@
   border: 1px solid var(--ux-line);
   background: var(--ux-surface);
   padding: 16px 12px;
-  transition: width 0.42s var(--ux-spring);
+  transition: width 0.24s cubic-bezier(0.22, 1, 0.36, 1);
 }
 .u417.is-col {
   width: 76px;
@@ -73,8 +73,8 @@
   pointer-events: none;
   z-index: 1;
   transition:
-    transform 0.42s var(--ux-spring),
-    height 0.3s var(--ux-ease);
+    transform 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+    height 0.2s var(--ux-ease);
 }
 .dark .u417-pill {
   background: #f6dde0;

@@ -70,8 +70,8 @@ export function launchFlyToCart(sourceEl: HTMLElement | null, imageUrl?: string 
       { transform: `translate3d(${endX}px, ${endY}px, 0) scale(0.28)`, opacity: 0.2 },
     ],
     {
-      duration: 520,
-      easing: "cubic-bezier(0.22, 0.8, 0.3, 1)",
+      duration: 340,
+      easing: "cubic-bezier(0.22, 1, 0.36, 1)",
       fill: "forwards",
     }
   );
