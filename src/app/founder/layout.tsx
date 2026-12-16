@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import { BrandLogo } from "@/components/ui/BrandLogo";
 import { Skeleton } from "@/components/ui/primitives";
+import { NotificationBell } from "@/components/ui/NotificationBell";
 import { useApp } from "@/components/providers/AppProviders";
 import { CollapsibleSidebar } from "@/components/ux/CollapsibleSidebar";
 
@@ -88,7 +89,10 @@ export default function FounderLayout({ children }: { children: React.ReactNode 
         pathname={pathname}
         header={
           <div className="space-y-3">
-            <BrandLogo size="sm" href="/" />
+            <div className="flex items-center justify-between gap-2">
+              <BrandLogo size="sm" href="/" />
+              <NotificationBell align="left" />
+            </div>
             <div className="rounded-2xl border border-[#EABAC2]/60 bg-[#FDF2F4] dark:bg-[var(--surface-muted)] px-3 py-2.5 text-sm">
               <div className="font-bold text-[var(--text-primary)] truncate">{user.name}</div>
               <div className="text-xs font-bold text-[#7A3548] dark:text-[#F8C9D0] mt-0.5">
@@ -114,6 +118,7 @@ export default function FounderLayout({ children }: { children: React.ReactNode 
         <div className="flex items-center justify-between gap-2">
           <BrandLogo size="sm" href="/" />
           <div className="flex items-center gap-2">
+            <NotificationBell align="right" />
             <Link
               href="/"
               className="inline-flex h-9 items-center gap-1.5 rounded-full border border-[var(--border-strong)] px-3 text-xs font-bold text-[var(--text-secondary)]"

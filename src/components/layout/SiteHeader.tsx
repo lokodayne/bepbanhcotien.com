@@ -1,11 +1,10 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import {
-  Bell,
   LayoutDashboard,
   LogOut,
   Menu,
@@ -14,23 +13,13 @@ import {
   ShieldCheck,
   ShoppingBag,
   Ticket,
-  User as UserIcon,
   X,
 } from "lucide-react";
 import { BrandLogo } from "@/components/ui/BrandLogo";
+import { NotificationBell } from "@/components/ui/NotificationBell";
 import { EASE_CALM } from "@/components/ui/MotionWrappers";
 import { useApp } from "@/components/providers/AppProviders";
 import { AccountMenu } from "@/components/ux/AccountMenu";
-import { formatDateTimeVi } from "@/lib/utils";
-
-type NotifItem = {
-  id: string;
-  title: string;
-  body: string;
-  linkUrl: string | null;
-  isRead: boolean;
-  createdAt: string;
-};
 
 export function SiteHeader() {
   const pathname = usePathname();
@@ -38,48 +27,6 @@ export function SiteHeader() {
   const reduced = useReducedMotion();
   const { user, cartCount, refreshUser, refreshCart, toast } = useApp();
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [notifOpen, setNotifOpen] = useState(false);
-  const [notifs, setNotifs] = useState<NotifItem[]>([]);
-  const [unreadCount, setUnreadCount] = useState(0);
-
-  const loadNotifications = async () => {
-    if (!user) return;
-    try {
-      const res = await fetch("/api/notifications?limit=8", { cache: "no-store" });
-      if (res.ok) {
-        const d = await res.json();
-        setNotifs(d.items || []);
-        setUnreadCount(d.unreadCount || 0);
-      }
-    } catch {
-      // ignore
-    }
-  };
-
-  useEffect(() => {
-    if (user) {
-      loadNotifications();
-      const onLivePush = () => loadNotifications();
-      window.addEventListener("bbct:notification", onLivePush);
-      return () => window.removeEventListener("bbct:notification", onLivePush);
-    } else {
-      setNotifs([]);
-      setUnreadCount(0);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user?.id]);
-
-  const markRead = async (id: string) => {
-    await fetch(`/api/notifications/${id}/read`, { method: "POST" });
-    setNotifs((prev) => prev.map((n) => (n.id === id ? { ...n, isRead: true } : n)));
-    setUnreadCount((c) => Math.max(0, c - 1));
-  };
-
-  const markAllRead = async () => {
-    await fetch("/api/notifications/read-all", { method: "POST" });
-    setNotifs((prev) => prev.map((n) => ({ ...n, isRead: true })));
-    setUnreadCount(0);
-  };
 
   const handleLogout = async () => {
     await fetch("/api/auth/logout", { method: "POST" });
@@ -159,92 +106,7 @@ export function SiteHeader() {
 
           {user ? (
             <>
-              <div className="relative">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setNotifOpen((v) => !v);
-                    if (!notifOpen) loadNotifications();
-                  }}
-                  aria-label="Mở thông báo"
-                  aria-expanded={notifOpen}
-                  className="relative inline-flex h-11 w-11 items-center justify-center rounded-full border border-[var(--border-strong)] bg-[var(--surface-card)] text-[var(--text-primary)] hover:bg-[var(--surface-muted)] active:scale-[0.97] transition-[transform,background-color] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#10083F]"
-                >
-                  <Bell className="h-[18px] w-[18px]" />
-                  {unreadCount > 0 ? (
-                    <span className="absolute -right-0.5 -top-0.5 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-red-600 px-1 text-[11px] font-bold text-white tabular-nums">
-                      {unreadCount}
-                    </span>
-                  ) : null}
-                </button>
-
-                <AnimatePresence>
-                  {notifOpen ? (
-                    <motion.div
-                      initial={reduced ? { opacity: 1 } : { opacity: 0, y: 6, scale: 0.98 }}
-                      animate={{ opacity: 1, y: 0, scale: 1 }}
-                      exit={reduced ? { opacity: 0 } : { opacity: 0, y: 4, scale: 0.98 }}
-                      transition={{ duration: reduced ? 0 : 0.16, ease: EASE_CALM }}
-                      className="absolute right-0 mt-2 w-80 sm:w-96 rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-card)] shadow-[var(--shadow-modal)] p-4 z-50"
-                    >
-                      <div className="flex items-center justify-between pb-3 border-b border-[var(--border-subtle)]">
-                        <span className="font-bold text-[15px]">Thông báo</span>
-                        {unreadCount > 0 ? (
-                          <button
-                            type="button"
-                            onClick={markAllRead}
-                            className="text-xs font-semibold text-[#10083F] dark:text-[#F8C9D0] hover:underline cursor-pointer"
-                          >
-                            Đánh dấu đã đọc hết
-                          </button>
-                        ) : null}
-                      </div>
-                      <div className="max-h-72 overflow-y-auto divide-y divide-[var(--border-subtle)]">
-                        {notifs.length === 0 ? (
-                          <p className="py-6 text-center text-sm text-[var(--text-muted)]">
-                            Hiện chưa có thông báo mới.
-                          </p>
-                        ) : (
-                          notifs.map((n) => (
-                            <div
-                              key={n.id}
-                              className={`py-3 text-sm ${
-                                n.isRead ? "opacity-75" : "bg-[#F6DDE0]/25 -mx-2 px-2 rounded-xl"
-                              }`}
-                            >
-                              <div className="flex items-start justify-between gap-2">
-                                <Link
-                                  href={n.linkUrl || "/dashboard"}
-                                  onClick={() => {
-                                    if (!n.isRead) markRead(n.id);
-                                    setNotifOpen(false);
-                                  }}
-                                  className="font-bold text-[var(--text-primary)] hover:underline"
-                                >
-                                  {n.title}
-                                </Link>
-                                {!n.isRead ? (
-                                  <button
-                                    type="button"
-                                    onClick={() => markRead(n.id)}
-                                    className="text-xs font-semibold text-[#10083F] dark:text-[#F8C9D0] shrink-0 cursor-pointer"
-                                  >
-                                    Đã đọc
-                                  </button>
-                                ) : null}
-                              </div>
-                              <p className="mt-1 text-xs text-[var(--text-secondary)]">{n.body}</p>
-                              <p className="mt-1 text-[11px] text-[var(--text-muted)]">
-                                {formatDateTimeVi(n.createdAt)}
-                              </p>
-                            </div>
-                          ))
-                        )}
-                      </div>
-                    </motion.div>
-                  ) : null}
-                </AnimatePresence>
-              </div>
+              <NotificationBell align="right" />
 
               {isStaff ? (
                 <Link

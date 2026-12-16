@@ -90,7 +90,7 @@ export async function dispatchNotification(params: DispatchNotificationParams) {
 
   const vapidPub = process.env.VAPID_PUBLIC_KEY;
   const vapidPriv = process.env.VAPID_PRIVATE_KEY;
-  const pushAllowed = pref ? pref.pushEnabled : true;
+  const pushAllowed = params.bypassPreferences ? true : pref ? pref.pushEnabled : true;
 
   if (pushAllowed && vapidPub && vapidPriv && user.pushSubscriptions.length > 0) {
     webpush.setVapidDetails(

@@ -177,6 +177,103 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
     }
   }, [user]);
 
+  // Live PWA notification poller (ensures BOTH Admin/Founder/Staff and Member get instant
+  // in-app toast + OS/PWA notification + live bell badge even if background Web Push is delayed)
+  useEffect(() => {
+    if (!user) return;
+    let cancelled = false;
+    const seenIds = new Set<string>();
+    let initialized = false;
+
+    const pollNotifications = async () => {
+      if (cancelled || document.visibilityState !== "visible") return;
+      try {
+        const res = await fetch("/api/notifications?limit=10", { cache: "no-store" });
+        if (!res.ok || cancelled) return;
+        const data = (await res.json()) as {
+          items?: Array<{
+            id: string;
+            title: string;
+            body: string;
+            linkUrl: string | null;
+            isRead: boolean;
+          }>;
+          unreadCount?: number;
+        };
+        const items = data.items || [];
+        const unread = items.filter((n) => !n.isRead);
+
+        if (!initialized) {
+          for (const item of items) seenIds.add(item.id);
+          initialized = true;
+          if (typeof navigator !== "undefined" && "setAppBadge" in navigator) {
+            const nav = navigator as Navigator & {
+              setAppBadge?: (count?: number) => Promise<void>;
+              clearAppBadge?: () => Promise<void>;
+            };
+            if ((data.unreadCount || 0) > 0) {
+              nav.setAppBadge?.(data.unreadCount).catch(() => {});
+            } else {
+              nav.clearAppBadge?.().catch(() => {});
+            }
+          }
+          return;
+        }
+
+        const fresh = unread.filter((n) => !seenIds.has(n.id));
+        if (fresh.length > 0) {
+          for (const n of fresh) {
+            seenIds.add(n.id);
+            toast(`${n.title}${n.body ? ` — ${n.body}` : ""}`, "info");
+            if (getNotificationPermissionState() === "granted" && "serviceWorker" in navigator) {
+              navigator.serviceWorker.ready
+                .then((reg) =>
+                  reg.showNotification(n.title, {
+                    body: n.body,
+                    icon: "/icons/icon-192.png",
+                    badge: "/icons/icon-192.png",
+                    tag: `bbct-notif-${n.id}`,
+                    data: { url: n.linkUrl || "/" },
+                  })
+                )
+                .catch(() => {});
+            }
+          }
+          window.dispatchEvent(new CustomEvent("bbct:notification"));
+        }
+
+        if (typeof navigator !== "undefined" && "setAppBadge" in navigator) {
+          const nav = navigator as Navigator & {
+            setAppBadge?: (count?: number) => Promise<void>;
+            clearAppBadge?: () => Promise<void>;
+          };
+          if ((data.unreadCount || 0) > 0) {
+            nav.setAppBadge?.(data.unreadCount).catch(() => {});
+          } else {
+            nav.clearAppBadge?.().catch(() => {});
+          }
+        }
+      } catch {
+        // ignore transient network errors
+      }
+    };
+
+    void pollNotifications();
+    const timer = window.setInterval(pollNotifications, 15000);
+    const onVisible = () => {
+      if (document.visibilityState === "visible") void pollNotifications();
+    };
+    window.addEventListener("focus", onVisible);
+    document.addEventListener("visibilitychange", onVisible);
+
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+      window.removeEventListener("focus", onVisible);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [user, toast]);
+
   const triggerInstallPwa = async () => {
     if (!installPrompt) return false;
     await installPrompt.prompt();
