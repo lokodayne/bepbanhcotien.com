@@ -1,0 +1,203 @@
+/* Lucian UX/UI Prompt #441 & #442 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#441 */
+
+.u441-wl {
+  --ux-danger: #d93a55;
+  --ux-warn: #d6731e;
+  --ux-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  position: relative;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: rgba(255, 255, 255, 0.92);
+  box-shadow: 0 3px 10px -2px rgba(16, 8, 63, 0.18);
+  color: #4c4461;
+  cursor: pointer;
+  transform: scale(var(--k, 1));
+  transition:
+    transform 0.45s cubic-bezier(0.34, 1.7, 0.5, 1),
+    color 0.2s;
+}
+.dark .u441-wl {
+  background: rgba(28, 24, 43, 0.9);
+  color: rgba(247, 244, 251, 0.78);
+  --ux-danger: #ff7d8c;
+  --ux-warn: #ffb26b;
+}
+.u441-wl:active {
+  --k: 0.86;
+  transition: transform 0.1s var(--ux-ease);
+}
+.u441-wl svg {
+  width: 17px;
+  height: 17px;
+  fill: transparent;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linejoin: round;
+  transition: fill 0.2s;
+}
+.u441-wl[aria-pressed="true"] {
+  color: var(--ux-danger);
+}
+.u441-wl[aria-pressed="true"] svg {
+  fill: currentColor;
+  animation: u441-heart 0.55s cubic-bezier(0.3, 1.8, 0.5, 1);
+}
+@keyframes u441-heart {
+  0% {
+    transform: scale(0.4);
+  }
+  60% {
+    transform: scale(1.3);
+  }
+  100% {
+    transform: none;
+  }
+}
+.u441-wl b {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 5px;
+  height: 5px;
+  margin: -2.5px;
+  border-radius: 50%;
+  background: var(--c, var(--ux-danger));
+  opacity: 0;
+  pointer-events: none;
+}
+.u441-wl.is-burst b {
+  animation: u441-burst 0.58s cubic-bezier(0.2, 0.8, 0.3, 1) forwards;
+}
+@keyframes u441-burst {
+  0% {
+    opacity: 1;
+    transform: rotate(var(--a)) translateY(0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: rotate(var(--a)) translateY(-22px) scale(0.3);
+  }
+}
+.u441-wl i {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px var(--ux-danger);
+  opacity: 0;
+  pointer-events: none;
+}
+.u441-wl.is-burst i {
+  animation: u441-ring 0.48s var(--ux-ease);
+}
+@keyframes u441-ring {
+  0% {
+    opacity: 0.8;
+    transform: scale(0.6);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.5);
+  }
+}
+
+.u441-add {
+  --ux-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ux-mint: #119c72;
+  position: relative;
+  display: grid;
+  height: 40px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 999px;
+  background: #10083f;
+  color: #ffffff;
+  font-size: 13.5px;
+  font-weight: 700;
+  cursor: pointer;
+  overflow: hidden;
+  transform: scale(var(--k, 1));
+  transition:
+    transform 0.45s cubic-bezier(0.34, 1.7, 0.5, 1),
+    background-color 0.3s var(--ux-ease);
+}
+.dark .u441-add {
+  background: #f6dde0;
+  color: #10083f;
+  --ux-mint: #7ee8c0;
+}
+.u441-add:active:not(:disabled) {
+  --k: 0.93;
+  transition: transform 0.1s var(--ux-ease);
+}
+.u441-add:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.u441-add > span {
+  grid-area: 1 / 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  transition:
+    opacity 0.2s var(--ux-ease),
+    transform 0.45s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+.u441-add > span + span {
+  opacity: 0;
+  transform: translateY(12px);
+}
+.u441-add.is-ok {
+  background: var(--ux-mint);
+  color: #ffffff;
+}
+.dark .u441-add.is-ok {
+  color: #0b0c12;
+}
+.u441-add.is-ok > span:first-child {
+  opacity: 0;
+  transform: translateY(-12px);
+}
+.u441-add.is-ok > span + span {
+  opacity: 1;
+  transform: none;
+}
+
+/* #442 Cart target wiggle & badge bounce */
+.u442-wiggle {
+  animation: u442-wig 0.46s cubic-bezier(0.34, 1.5, 0.64, 1);
+}
+@keyframes u442-wig {
+  0% {
+    transform: none;
+  }
+  25% {
+    transform: rotate(-10deg) scale(1.1);
+  }
+  55% {
+    transform: rotate(8deg) scale(1.06);
+  }
+  80% {
+    transform: rotate(-4deg);
+  }
+  100% {
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .u441-wl,
+  .u441-wl *,
+  .u441-add,
+  .u441-add *,
+  .u442-wiggle {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+}

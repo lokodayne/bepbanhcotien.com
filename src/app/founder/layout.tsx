@@ -22,6 +22,7 @@ import {
 import { BrandLogo } from "@/components/ui/BrandLogo";
 import { Skeleton } from "@/components/ui/primitives";
 import { useApp } from "@/components/providers/AppProviders";
+import { CollapsibleSidebar } from "@/components/ux/CollapsibleSidebar";
 
 function roleLabelVi(role: string): string {
   if (role === "FOUNDER") return "Chủ bếp";
@@ -59,7 +60,7 @@ export default function FounderLayout({ children }: { children: React.ReactNode 
   }
 
   const navItems = [
-    { href: "/founder", label: "Tổng quan cửa hàng", icon: LayoutDashboard },
+    { href: "/founder", label: "Tổng quan cửa hàng", icon: LayoutDashboard, exact: true },
     { href: "/dashboards", label: "Danh sách bảng", icon: LayoutGrid },
     { href: "/founder/orders", label: "Đơn hàng & Mã QR", icon: Package },
     { href: "/founder/products", label: "Thực đơn & Hình ảnh", icon: Cake },
@@ -80,21 +81,56 @@ export default function FounderLayout({ children }: { children: React.ReactNode 
   };
 
   return (
-    <div className="min-h-screen flex flex-col lg:flex-row bg-[var(--surface-page)]">
-      {/* Light Pastel Accessible Sidebar (ScreenBench + Fluenta Harmony) */}
-      <aside className="w-full lg:w-[264px] shrink-0 bg-[var(--surface-sidebar)] border-b lg:border-b-0 lg:border-r border-[var(--border-subtle)] p-5 flex flex-col gap-5">
+    <div className="min-h-screen flex flex-col lg:flex-row bg-[var(--surface-page)] lg:p-4 lg:gap-4">
+      {/* Desktop #417 Collapsible Sidebar */}
+      <CollapsibleSidebar
+        items={navItems}
+        pathname={pathname}
+        header={
+          <div className="space-y-3">
+            <BrandLogo size="sm" href="/" />
+            <div className="rounded-2xl border border-[#EABAC2]/60 bg-[#FDF2F4] dark:bg-[var(--surface-muted)] px-3 py-2.5 text-sm">
+              <div className="font-bold text-[var(--text-primary)] truncate">{user.name}</div>
+              <div className="text-xs font-bold text-[#7A3548] dark:text-[#F8C9D0] mt-0.5">
+                {roleLabelVi(user.role)}
+              </div>
+            </div>
+          </div>
+        }
+        collapsedHeader={
+          <Link href="/" className="flex justify-center" aria-label="Về trang chủ">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/brand/logo.png"
+              alt="Bếp Bánh Cô Tiên"
+              className="h-10 w-10 rounded-full object-contain bg-white border border-[var(--border-subtle)]"
+            />
+          </Link>
+        }
+      />
+
+      {/* Mobile / Tablet Compact Header + Horizontal Scroll Nav */}
+      <aside className="w-full lg:hidden shrink-0 bg-[var(--surface-sidebar)] border-b border-[var(--border-subtle)] p-4 flex flex-col gap-3">
         <div className="flex items-center justify-between gap-2">
           <BrandLogo size="sm" href="/" />
-        </div>
-
-        <div className="rounded-2xl border border-[#EABAC2]/60 bg-[#FDF2F4] dark:bg-[var(--surface-muted)] px-3.5 py-3 text-sm">
-          <div className="font-bold text-[var(--text-primary)] truncate">{user.name}</div>
-          <div className="text-xs font-bold text-[#7A3548] dark:text-[#F8C9D0] mt-0.5">
-            {roleLabelVi(user.role)}
+          <div className="flex items-center gap-2">
+            <Link
+              href="/"
+              className="inline-flex h-9 items-center gap-1.5 rounded-full border border-[var(--border-strong)] px-3 text-xs font-bold text-[var(--text-secondary)]"
+            >
+              <Home className="h-3.5 w-3.5" /> Trang bán
+            </Link>
+            <button
+              type="button"
+              onClick={handleLogout}
+              className="inline-flex h-9 items-center gap-1.5 rounded-full bg-red-50 px-3 text-xs font-bold text-red-700 cursor-pointer"
+            >
+              <LogOut className="h-3.5 w-3.5" /> Đăng xuất
+            </button>
           </div>
         </div>
 
-        <nav className="flex lg:flex-col gap-1.5 overflow-x-auto pb-1 lg:pb-0" aria-label="Điều hướng quản trị">
+        <nav className="flex gap-1.5 overflow-x-auto pb-1" aria-label="Điều hướng quản trị">
           {navItems.map((item) => {
             const active = pathname === item.href || (item.href !== "/founder" && pathname.startsWith(item.href));
             return (
@@ -102,37 +138,21 @@ export default function FounderLayout({ children }: { children: React.ReactNode 
                 key={item.href}
                 href={item.href}
                 aria-current={active ? "page" : undefined}
-                className={`flex min-h-[44px] items-center gap-3 rounded-[14px] px-3.5 py-2 text-[14px] font-bold shrink-0 border transition-colors ${
+                className={`flex min-h-[40px] items-center gap-2 rounded-[14px] px-3 py-1.5 text-[13.5px] font-bold shrink-0 border transition-colors ${
                   active
                     ? "bg-[#F6DDE0] border-[#EABAC2] text-[#10083F]"
                     : "border-transparent text-[var(--text-secondary)] hover:bg-[var(--surface-muted)] hover:text-[var(--text-primary)]"
                 }`}
               >
-                <item.icon className="h-[18px] w-[18px] shrink-0" />
+                <item.icon className="h-4 w-4 shrink-0" />
                 <span>{item.label}</span>
               </Link>
             );
           })}
         </nav>
-
-        <div className="mt-auto hidden lg:flex flex-col gap-1.5 pt-3 border-t border-[var(--border-subtle)]">
-          <Link
-            href="/"
-            className="flex min-h-[42px] items-center gap-2.5 rounded-xl px-3.5 text-sm font-semibold text-[var(--text-secondary)] hover:bg-[var(--surface-muted)]"
-          >
-            <Home className="h-4 w-4" /> Về trang bán hàng
-          </Link>
-          <button
-            type="button"
-            onClick={handleLogout}
-            className="flex min-h-[42px] items-center gap-2.5 rounded-xl px-3.5 text-sm font-semibold text-red-700 dark:text-red-300 hover:bg-red-50 dark:hover:bg-red-950/40 cursor-pointer"
-          >
-            <LogOut className="h-4 w-4" /> Đăng xuất
-          </button>
-        </div>
       </aside>
 
-      <main className="flex-1 p-5 sm:p-8 overflow-y-auto max-w-7xl">{children}</main>
+      <main className="flex-1 p-5 sm:p-6 overflow-y-auto max-w-7xl">{children}</main>
     </div>
   );
 }

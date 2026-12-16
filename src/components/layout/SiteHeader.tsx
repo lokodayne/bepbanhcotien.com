@@ -20,6 +20,7 @@ import {
 import { BrandLogo } from "@/components/ui/BrandLogo";
 import { EASE_CALM } from "@/components/ui/MotionWrappers";
 import { useApp } from "@/components/providers/AppProviders";
+import { AccountMenu } from "@/components/ux/AccountMenu";
 import { formatDateTimeVi } from "@/lib/utils";
 
 type NotifItem = {
@@ -140,6 +141,7 @@ export function SiteHeader() {
         <div className="flex items-center gap-2 shrink-0">
           <Link
             href="/cart"
+            data-cart-target="true"
             aria-label="Mở giỏ hàng"
             className="relative inline-flex h-11 items-center gap-2 whitespace-nowrap rounded-full border border-[var(--border-strong)] bg-[var(--surface-card)] px-4 text-[14.5px] font-bold text-[var(--text-primary)] hover:bg-[var(--surface-muted)] active:scale-[0.98] transition-[transform,background-color] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#10083F]"
           >
@@ -254,13 +256,16 @@ export function SiteHeader() {
                 </Link>
               ) : null}
 
-              <Link
-                href="/dashboard"
-                className="hidden sm:inline-flex h-11 items-center gap-2 rounded-full border border-[var(--border-strong)] bg-[var(--surface-card)] px-4 text-sm font-bold text-[var(--text-primary)] hover:bg-[var(--surface-muted)] transition-colors"
-              >
-                <UserIcon className="h-4 w-4" />
-                <span className="max-w-[120px] truncate">{user.name}</span>
-              </Link>
+              <div className="hidden sm:block">
+                <AccountMenu
+                  user={user}
+                  onLoggedOut={async () => {
+                    await refreshUser();
+                    await refreshCart();
+                    toast("Bạn đã đăng xuất khỏi tài khoản.", "info");
+                  }}
+                />
+              </div>
             </>
           ) : (
             <div className="hidden sm:flex items-center gap-2 shrink-0">

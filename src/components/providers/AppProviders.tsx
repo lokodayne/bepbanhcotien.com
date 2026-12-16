@@ -23,6 +23,8 @@ export type SessionUser = {
   mustChangePassword: boolean;
   totpEnabled: boolean;
   hasPassword: boolean;
+  hasOrderPin?: boolean;
+  pinLockedUntil?: string | null;
   providers: string[];
   language: string;
   appearance: string;

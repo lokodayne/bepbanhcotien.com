@@ -1,0 +1,194 @@
+/* Lucian UX/UI Prompt #408 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#408 */
+
+.u408 {
+  --ux-surface: var(--surface-card, #ffffff);
+  --ux-surface-2: var(--surface-muted, #f6efe9);
+  --ux-ink: var(--text-primary, #10083f);
+  --ux-ink-2: var(--text-secondary, #4c4461);
+  --ux-ink-3: var(--text-muted, #6c6380);
+  --ux-line: var(--border-subtle, rgba(16, 8, 63, 0.09));
+  --ux-line-2: var(--border-strong, rgba(16, 8, 63, 0.16));
+  --ux-accent: #10083f;
+  --ux-mint: #119c72;
+  --ux-danger: #d93a55;
+  --ux-shadow-strong: rgba(16, 8, 63, 0.22);
+  --ux-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ux-spring: cubic-bezier(0.34, 1.45, 0.64, 1);
+
+  position: relative;
+  display: inline-block;
+}
+
+.dark .u408 {
+  --ux-surface: var(--surface-card, #1d192c);
+  --ux-surface-2: var(--surface-muted, #27223a);
+  --ux-ink: var(--text-primary, #f7f4fb);
+  --ux-ink-2: var(--text-secondary, rgba(247, 244, 251, 0.78));
+  --ux-ink-3: var(--text-muted, rgba(247, 244, 251, 0.54));
+  --ux-line: var(--border-subtle, rgba(255, 255, 255, 0.09));
+  --ux-line-2: var(--border-strong, rgba(255, 255, 255, 0.18));
+  --ux-accent: #f6dde0;
+  --ux-mint: #7ee8c0;
+  --ux-danger: #ff7d8c;
+  --ux-shadow-strong: rgba(0, 0, 0, 0.68);
+}
+
+.u408-trig {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  padding: 4px 12px 4px 5px;
+  border-radius: 999px;
+  border: 1px solid var(--ux-line-2);
+  background: var(--ux-surface);
+  color: var(--ux-ink);
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    transform 0.35s var(--ux-spring),
+    background 0.2s,
+    box-shadow 0.2s;
+}
+.u408-trig:hover {
+  background: var(--ux-surface-2);
+}
+.u408-trig:active {
+  transform: scale(0.96);
+}
+.u408-av {
+  position: relative;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: #f6dde0;
+  color: #10083f;
+  display: grid;
+  place-items: center;
+  font-size: 12.5px;
+  font-weight: 800;
+  flex: none;
+}
+.u408-dot {
+  position: absolute;
+  right: -1px;
+  bottom: -1px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--ux-mint);
+  border: 2px solid var(--ux-surface);
+}
+.u408-name {
+  max-width: 112px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.u408-pop {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 10px);
+  width: 248px;
+  padding: 8px;
+  border-radius: 18px;
+  background: var(--ux-surface);
+  box-shadow:
+    0 0 0 1px var(--ux-line-2),
+    0 22px 44px -18px var(--ux-shadow-strong);
+  transform-origin: top right;
+  opacity: 0;
+  transform: translateY(-8px) scale(0.94);
+  pointer-events: none;
+  z-index: 60;
+  transition:
+    opacity 0.18s var(--ux-ease),
+    transform 0.4s var(--ux-spring);
+}
+.u408.is-open .u408-pop {
+  opacity: 1;
+  transform: none;
+  pointer-events: auto;
+}
+
+.u408-hd {
+  padding: 8px 10px 10px;
+  border-bottom: 1px solid var(--ux-line);
+  margin-bottom: 6px;
+}
+.u408-hd-n {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--ux-ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.u408-hd-s {
+  margin: 2px 0 0;
+  font-size: 12px;
+  color: var(--ux-ink-3);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.u408-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 10px;
+  border: 0;
+  border-radius: 11px;
+  background: transparent;
+  color: var(--ux-ink);
+  font-size: 13.5px;
+  font-weight: 600;
+  text-decoration: none;
+  text-align: left;
+  cursor: pointer;
+  opacity: 0;
+  transform: translateY(-5px);
+  transition:
+    background 0.16s,
+    color 0.16s,
+    opacity 0.22s var(--ux-ease) var(--d, 0ms),
+    transform 0.36s var(--ux-spring) var(--d, 0ms);
+}
+.u408.is-open .u408-item {
+  opacity: 1;
+  transform: none;
+}
+.u408-item:hover,
+.u408-item:focus-visible {
+  background: var(--ux-surface-2);
+  outline: none;
+}
+.u408-item.is-danger {
+  color: var(--ux-danger);
+}
+.u408-item.is-danger:hover,
+.u408-item.is-danger:focus-visible {
+  background: rgba(217, 58, 85, 0.1);
+}
+.u408-sep {
+  height: 1px;
+  background: var(--ux-line);
+  margin: 6px 4px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .u408,
+  .u408 *,
+  .u408 *::before,
+  .u408 *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+}

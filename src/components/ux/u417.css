@@ -1,0 +1,134 @@
+/* Lucian UX/UI Prompt #417 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#417 */
+
+.u417 {
+  --ux-surface: var(--surface-card, #ffffff);
+  --ux-surface-2: var(--surface-muted, #f6efe9);
+  --ux-ink: var(--text-primary, #10083f);
+  --ux-ink-2: var(--text-secondary, #4c4461);
+  --ux-line: var(--border-subtle, rgba(16, 8, 63, 0.1));
+  --ux-line-2: var(--border-strong, rgba(16, 8, 63, 0.16));
+  --ux-shadow: rgba(16, 8, 63, 0.12);
+  --ux-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ux-spring: cubic-bezier(0.34, 1.45, 0.64, 1);
+
+  position: relative;
+  width: 248px;
+  flex-shrink: 0;
+  border-radius: 24px;
+  border: 1px solid var(--ux-line);
+  background: var(--ux-surface);
+  padding: 16px 12px;
+  transition: width 0.42s var(--ux-spring);
+}
+.u417.is-col {
+  width: 76px;
+}
+
+.u417-toggle {
+  position: absolute;
+  right: -14px;
+  top: 28px;
+  z-index: 10;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 1px solid var(--ux-line-2);
+  background: var(--ux-surface);
+  color: var(--ux-ink);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  box-shadow: 0 4px 10px -3px var(--ux-shadow);
+  transition:
+    transform 0.35s var(--ux-spring),
+    background 0.2s;
+}
+.u417-toggle:hover {
+  background: var(--ux-surface-2);
+  transform: scale(1.08);
+}
+.u417-toggle svg {
+  width: 15px;
+  height: 15px;
+  transition: transform 0.38s var(--ux-spring);
+}
+.u417.is-col .u417-toggle svg {
+  transform: rotate(180deg);
+}
+
+.u417-nav {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.u417-pill {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  border-radius: 14px;
+  background: #10083f;
+  pointer-events: none;
+  z-index: 1;
+  transition:
+    transform 0.42s var(--ux-spring),
+    height 0.3s var(--ux-ease);
+}
+.dark .u417-pill {
+  background: #f6dde0;
+}
+
+.u417-link {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  height: 42px;
+  padding: 0 12px;
+  border-radius: 14px;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--ux-ink-2);
+  text-decoration: none;
+  white-space: nowrap;
+  overflow: hidden;
+  transition:
+    color 0.2s,
+    background 0.18s;
+}
+.u417.is-col .u417-link {
+  justify-content: center;
+  padding: 0;
+}
+.u417-link:hover:not(.is-act) {
+  background: var(--ux-surface-2);
+  color: var(--ux-ink);
+}
+.u417-link.is-act {
+  color: #ffffff;
+}
+.dark .u417-link.is-act {
+  color: #10083f;
+}
+.u417-lbl {
+  transition:
+    opacity 0.2s var(--ux-ease),
+    max-width 0.35s var(--ux-ease);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.u417.is-col .u417-lbl {
+  opacity: 0;
+  max-width: 0;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .u417,
+  .u417 * {
+    transition-duration: 0.001ms !important;
+  }
+}

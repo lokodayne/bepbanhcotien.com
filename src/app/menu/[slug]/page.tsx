@@ -3,8 +3,9 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { ArrowLeft, Minus, Plus, ShoppingBag } from "lucide-react";
+import { Minus, Plus, ShoppingBag } from "lucide-react";
 import { Button, Card, Skeleton, StatusBadge } from "@/components/ui/primitives";
+import { ExpandableBreadcrumb } from "@/components/ux/ExpandableBreadcrumb";
 import { formatVnd } from "@/lib/utils";
 import { useApp } from "@/components/providers/AppProviders";
 
@@ -82,12 +83,14 @@ export default function ProductDetailPage() {
 
   return (
     <div className="mx-auto max-w-6xl px-4 sm:px-6 py-10 space-y-8">
-      <Link
-        href="/menu"
-        className="inline-flex items-center gap-2 text-sm font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-      >
-        <ArrowLeft className="h-4 w-4" /> Quay lại thực đơn
-      </Link>
+      <ExpandableBreadcrumb
+        items={[
+          { label: "Trang chủ", href: "/" },
+          { label: "Thực đơn", href: "/menu" },
+          { label: product.category.name, href: `/menu?category=${product.category.slug}` },
+          { label: product.name },
+        ]}
+      />
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
         <div className="lg:col-span-6 space-y-3">

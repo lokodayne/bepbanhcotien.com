@@ -1,4 +1,4 @@
-import { NextRequest } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { assertCsrf, handleApiError, jsonError, jsonOk } from "@/lib/api-utils";
@@ -10,6 +10,7 @@ import { generateVietQr, getVietQrBankConfig } from "@/lib/payments/vietqr";
 import { dispatchNotification, dispatchStaffNotification } from "@/lib/notifications";
 import { writeAuditLog } from "@/lib/audit";
 import { getClientIp } from "@/lib/security/csrf";
+import { verifyPassword } from "@/lib/security/password";
 
 export const runtime = "nodejs";
 
@@ -24,6 +25,10 @@ const CreateOrderSchema = z.object({
   requestedDeliveryDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   requestedDeliverySlot: z.string().min(3).max(40),
   voucherCode: z.string().trim().toUpperCase().optional(),
+  orderPin: z
+    .string()
+    .regex(/^\d{6}$/, "Mã PIN đặt hàng phải gồm đúng 6 chữ số.")
+    .optional(),
   paymentMethod: z.literal("VIETQR", {
     errorMap: () => ({ message: "Hệ thống chỉ hỗ trợ thanh toán qua VietQR." }),
   }),
@@ -66,6 +71,87 @@ export async function POST(req: NextRequest) {
     assertCsrf(req);
     const session = await requireVerifiedCustomerOrStaff();
     const parsed = CreateOrderSchema.parse(await req.json());
+
+    // Server-side 6-digit Order PIN security check (lock 15 mins after 5 wrong attempts)
+    const pinUser = await prisma.user.findUnique({
+      where: { id: session.userId },
+      select: { id: true, orderPinHash: true, failedPinAttempts: true, pinLockedUntil: true },
+    });
+    if (!pinUser) {
+      return jsonError("Không tìm thấy tài khoản.", 401, "UNAUTHORIZED");
+    }
+    const nowCheck = new Date();
+    if (pinUser.pinLockedUntil && pinUser.pinLockedUntil > nowCheck) {
+      const remainMin = Math.max(
+        1,
+        Math.ceil((pinUser.pinLockedUntil.getTime() - nowCheck.getTime()) / 60000)
+      );
+      return NextResponse.json(
+        {
+          error: `Bạn đã nhập sai mã PIN quá 5 lần. Chức năng đặt hàng tạm khóa ${remainMin} phút.`,
+          code: "PIN_LOCKED",
+          details: {
+            lockedUntil: pinUser.pinLockedUntil.toISOString(),
+            remainingMinutes: remainMin,
+            attemptsUsed: 5,
+            maxAttempts: 5,
+          },
+        },
+        { status: 423 }
+      );
+    }
+    if (!pinUser.orderPinHash) {
+      return jsonError(
+        "Bạn chưa thiết lập mã PIN đặt hàng 6 số. Vui lòng tạo mã PIN trước khi đặt hàng.",
+        400,
+        "PIN_NOT_SET"
+      );
+    }
+    if (!parsed.orderPin) {
+      return jsonError("Vui lòng nhập mã PIN 6 số để xác nhận đặt hàng.", 400, "PIN_REQUIRED");
+    }
+    const pinOk = verifyPassword(parsed.orderPin, pinUser.orderPinHash);
+    if (!pinOk) {
+      const nextAttempts = (pinUser.failedPinAttempts || 0) + 1;
+      if (nextAttempts >= 5) {
+        const lockedUntil = new Date(Date.now() + 15 * 60 * 1000);
+        await prisma.user.update({
+          where: { id: pinUser.id },
+          data: { failedPinAttempts: 0, pinLockedUntil: lockedUntil },
+        });
+        return NextResponse.json(
+          {
+            error: "Bạn đã nhập sai mã PIN 5 lần liên tiếp. Chức năng đặt hàng tạm khóa 15 phút.",
+            code: "PIN_LOCKED",
+            details: {
+              lockedUntil: lockedUntil.toISOString(),
+              remainingMinutes: 15,
+              attemptsUsed: 5,
+              maxAttempts: 5,
+            },
+          },
+          { status: 423 }
+        );
+      }
+      await prisma.user.update({
+        where: { id: pinUser.id },
+        data: { failedPinAttempts: nextAttempts },
+      });
+      return NextResponse.json(
+        {
+          error: `Mã PIN không chính xác (${nextAttempts}/5). Sai quá 5 lần sẽ tạm khóa đặt hàng 15 phút.`,
+          code: "INVALID_PIN",
+          details: { attemptsUsed: nextAttempts, maxAttempts: 5 },
+        },
+        { status: 401 }
+      );
+    }
+    if (pinUser.failedPinAttempts > 0 || pinUser.pinLockedUntil) {
+      await prisma.user.update({
+        where: { id: pinUser.id },
+        data: { failedPinAttempts: 0, pinLockedUntil: null },
+      });
+    }
 
     // Resolve shipping snapshot
     let recipientName = parsed.recipientName || "";

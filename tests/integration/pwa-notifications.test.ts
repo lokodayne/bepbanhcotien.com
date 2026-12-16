@@ -53,6 +53,7 @@ describe("Integration: PWA Push Subscription & All-Case Notifications (Customer 
         role: "CUSTOMER",
         emailVerifiedAt: new Date(),
         passwordHash: hashPassword("NotifPass#2026"),
+        orderPinHash: hashPassword("246810"),
         customerProfile: { create: {} },
         rewardAccount: { create: { balancePoints: 0 } },
         notificationPreference: { create: { pushEnabled: true } },
@@ -134,6 +135,39 @@ describe("Integration: PWA Push Subscription & All-Case Notifications (Customer 
     });
 
     const futureDate = new Date(Date.now() + 3 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+
+    // Verify wrong PIN 5 times locks ordering for 15 minutes (423 PIN_LOCKED)
+    for (let attempt = 1; attempt <= 5; attempt++) {
+      const badRes = await createOrder(
+        makeReq("http://localhost:3000/api/orders", "POST", {
+          recipientName: "Khách Thông Báo",
+          recipientPhone: "0989223122",
+          province: "TP. Hồ Chí Minh",
+          ward: "Phường Bến Nghé",
+          streetAddress: "12 Đồng Khởi",
+          requestedDeliveryDate: futureDate,
+          requestedDeliverySlot: "14:00 - 16:00",
+          orderPin: "000000",
+          paymentMethod: "VIETQR",
+        })
+      );
+      if (attempt < 5) {
+        expect(badRes.status).toBe(401);
+        const badBody = await badRes.json();
+        expect(badBody.code).toBe("INVALID_PIN");
+      } else {
+        expect(badRes.status).toBe(423);
+        const lockBody = await badRes.json();
+        expect(lockBody.code).toBe("PIN_LOCKED");
+      }
+    }
+
+    // Unlock in DB to verify valid PIN succeeds and dispatches both customer & staff notifications
+    await prisma.user.update({
+      where: { id: custId },
+      data: { failedPinAttempts: 0, pinLockedUntil: null },
+    });
+
     const orderRes = await createOrder(
       makeReq("http://localhost:3000/api/orders", "POST", {
         recipientName: "Khách Thông Báo",
@@ -143,6 +177,7 @@ describe("Integration: PWA Push Subscription & All-Case Notifications (Customer 
         streetAddress: "12 Đồng Khởi",
         requestedDeliveryDate: futureDate,
         requestedDeliverySlot: "14:00 - 16:00",
+        orderPin: "246810",
         paymentMethod: "VIETQR",
       })
     );

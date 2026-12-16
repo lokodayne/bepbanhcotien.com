@@ -2,9 +2,9 @@
 
 import React, { useMemo, useState } from "react";
 import { FileImage, Search, X } from "lucide-react";
-import { motion, useReducedMotion } from "motion/react";
 import { ProductCard, ProductCardData } from "@/components/ui/ProductCard";
 import { EmptyState, Modal } from "@/components/ui/primitives";
+import { JellyTabs } from "@/components/ux/JellyTabs";
 
 export function HomeCatalogTabs({
   categories,
@@ -16,7 +16,6 @@ export function HomeCatalogTabs({
   const [activeCat, setActiveCat] = useState<string>("all");
   const [query, setQuery] = useState("");
   const [posterOpen, setPosterOpen] = useState(false);
-  const reduced = useReducedMotion();
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -41,47 +40,17 @@ export function HomeCatalogTabs({
 
   return (
     <div className="space-y-6">
-      {/* Simple 1-Row Filter Bar: Category Pills + Instant Search + Printed Menu Modal */}
+      {/* Simple 1-Row Filter Bar: #416 Jelly Tabs + Instant Search + Printed Menu Modal */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3.5">
-        <div
-          role="tablist"
-          aria-label="Chọn nhóm bánh"
-          className="flex flex-wrap items-center gap-2"
-        >
-          {tabs.map((tab) => {
-            const isActive = activeCat === tab.slug;
-            return (
-              <button
-                key={tab.slug}
-                type="button"
-                role="tab"
-                aria-selected={isActive}
-                onClick={() => setActiveCat(tab.slug)}
-                className={`relative min-h-[44px] rounded-full px-4.5 py-2 text-[14.5px] font-bold transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#10083F] ${
-                  isActive
-                    ? "text-white dark:text-[#10083F]"
-                    : "border border-[var(--border-strong)] bg-[var(--surface-card)] text-[var(--text-primary)] hover:bg-[#FDF2F4]"
-                }`}
-              >
-                {isActive ? (
-                  reduced ? (
-                    <span className="absolute inset-0 rounded-full bg-[#10083F] dark:bg-[#F6DDE0]" aria-hidden="true" />
-                  ) : (
-                    <motion.span
-                      layoutId="home-catalog-active-pill"
-                      transition={{ type: "spring", stiffness: 440, damping: 34 }}
-                      className="absolute inset-0 rounded-full bg-[#10083F] dark:bg-[#F6DDE0]"
-                      aria-hidden="true"
-                    />
-                  )
-                ) : null}
-                <span className="relative z-10 tabular-nums">
-                  {tab.label} ({tab.count})
-                </span>
-              </button>
-            );
-          })}
-        </div>
+        <JellyTabs
+          ariaLabel="Chọn nhóm bánh"
+          value={activeCat}
+          onChange={setActiveCat}
+          options={tabs.map((tab) => ({
+            id: tab.slug,
+            label: `${tab.label} (${tab.count})`,
+          }))}
+        />
 
         <div className="flex flex-wrap sm:flex-nowrap items-center gap-2.5">
           <div className="relative flex-1 sm:w-64">

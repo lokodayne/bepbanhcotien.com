@@ -22,6 +22,8 @@ export async function GET() {
         mustChangePassword: user.mustChangePassword,
         totpEnabled: user.totpEnabled,
         hasPassword: Boolean(user.passwordHash),
+        hasOrderPin: Boolean(user.orderPinHash),
+        pinLockedUntil: user.pinLockedUntil ? user.pinLockedUntil.toISOString() : null,
         providers: user.authAccounts.map((a) => a.provider),
         language: user.customerProfile?.language || "vi",
         appearance: user.customerProfile?.appearance || "light",

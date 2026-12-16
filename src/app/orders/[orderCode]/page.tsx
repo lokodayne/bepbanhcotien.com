@@ -6,12 +6,13 @@ import { useParams, useRouter } from "next/navigation";
 import {
   AlertTriangle,
   Check,
-  ChevronRight,
   Copy,
   Printer,
   QrCode,
   Star,
 } from "lucide-react";
+import { ExpandableBreadcrumb } from "@/components/ux/ExpandableBreadcrumb";
+import { SlideToConfirm } from "@/components/ux/SlideToConfirm";
 import {
   Button,
   Card,
@@ -290,15 +291,15 @@ export default function OrderDetailPage() {
 
   return (
     <div className="mx-auto max-w-[1140px] px-4 sm:px-6 py-10 pb-20">
-      {/* Thistlewick Topbar */}
+      {/* Thistlewick Topbar + #415 Expandable Breadcrumb */}
       <div className="flex items-start justify-between gap-4 no-print">
-        <nav className="flex items-center gap-2 text-sm font-semibold" aria-label="Breadcrumb">
-          <Link href="/orders" className="text-[var(--text-secondary)] hover:text-[var(--text-primary)]">
-            Đơn hàng
-          </Link>
-          <ChevronRight className="h-4 w-4 text-[var(--text-muted)]" />
-          <span aria-current="page">Chi tiết đơn hàng</span>
-        </nav>
+        <ExpandableBreadcrumb
+          items={[
+            { label: "Trang chủ", href: "/" },
+            { label: "Đơn hàng của tôi", href: "/orders" },
+            { label: order.orderCode },
+          ]}
+        />
         <button
           type="button"
           onClick={() => window.print()}
@@ -632,15 +633,12 @@ export default function OrderDetailPage() {
                 </div>
 
                 {order.payment.status === "UNPAID" || order.payment.status === "PAYMENT_FAILED" ? (
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    className="w-full"
-                    loading={claiming}
-                    onClick={handleClaimTransfer}
-                  >
-                    Tôi đã chuyển khoản — Gửi yêu cầu đối soát
-                  </Button>
+                  <SlideToConfirm
+                    label="Trượt để báo đã chuyển khoản"
+                    confirmedLabel="Đã gửi yêu cầu đối soát"
+                    disabled={claiming}
+                    onConfirm={handleClaimTransfer}
+                  />
                 ) : order.payment.status === "AWAITING_VERIFICATION" ? (
                   <p className="rounded-lg bg-amber-50 p-2.5 text-[11px] text-amber-900 font-medium">
                     Đang chờ xác minh giao dịch thực tế từ ngân hàng. Trạng thái chỉ chuyển sang Đã

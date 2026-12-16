@@ -28,6 +28,10 @@ const RegisterSchema = z
     email: z.string().trim().email("Email không hợp lệ.").toLowerCase().optional(),
     password: z.string().min(8, "Mật khẩu tối thiểu 8 ký tự.").max(128),
     confirmPassword: z.string(),
+    orderPin: z
+      .string()
+      .regex(/^\d{6}$/, "Mã PIN đặt hàng phải gồm đúng 6 chữ số.")
+      .optional(),
     acceptTerms: z.literal(true, {
       errorMap: () => ({ message: "Vui lòng đồng ý điều khoản sử dụng." }),
     }),
@@ -86,6 +90,7 @@ export async function POST(req: NextRequest) {
     }
 
     const passwordHash = hashPassword(parsed.password);
+    const orderPinHash = parsed.orderPin ? hashPassword(parsed.orderPin) : null;
     const now = new Date();
 
     const user = await prisma.user.create({
@@ -96,6 +101,7 @@ export async function POST(req: NextRequest) {
         role: "CUSTOMER",
         status: "ACTIVE",
         passwordHash,
+        orderPinHash,
         emailVerifiedAt: now,
       },
     });

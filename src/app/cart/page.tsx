@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, Minus, Plus, ShoppingBag, Trash2 } from "lucide-react";
 import { Card, EmptyState, Skeleton } from "@/components/ui/primitives";
+import { CheckoutSteps } from "@/components/ux/CheckoutSteps";
 import { formatVnd } from "@/lib/utils";
 import { useApp } from "@/components/providers/AppProviders";
 
@@ -94,6 +95,7 @@ export default function CartPage() {
 
   return (
     <div className="mx-auto max-w-6xl px-4 sm:px-6 py-8 sm:py-10 space-y-6">
+      <CheckoutSteps currentStep={0} />
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="font-display text-3xl sm:text-4xl font-extrabold text-[var(--text-primary)]">
           Giỏ hàng của bạn

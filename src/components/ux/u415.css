@@ -1,0 +1,114 @@
+/* Lucian UX/UI Prompt #415 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#415 */
+
+.u415 {
+  --ux-surface-2: var(--surface-muted, #f6efe9);
+  --ux-ink: var(--text-primary, #10083f);
+  --ux-ink-2: var(--text-secondary, #4c4461);
+  --ux-ink-3: var(--text-muted, #6c6380);
+  --ux-line-2: var(--border-strong, rgba(16, 8, 63, 0.14));
+  --ux-accent: #10083f;
+  --ux-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ux-spring: cubic-bezier(0.34, 1.45, 0.64, 1);
+
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 13.5px;
+  color: var(--ux-ink-3);
+}
+.dark .u415 {
+  --ux-surface-2: var(--surface-muted, #27223a);
+  --ux-ink: var(--text-primary, #f7f4fb);
+  --ux-ink-2: var(--text-secondary, rgba(247, 244, 251, 0.78));
+  --ux-ink-3: var(--text-muted, rgba(247, 244, 251, 0.54));
+  --ux-line-2: var(--border-strong, rgba(255, 255, 255, 0.16));
+  --ux-accent: #f6dde0;
+}
+
+.u415-list {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.u415-li {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.u415-a {
+  padding: 4px 8px;
+  border-radius: 8px;
+  color: var(--ux-ink-2);
+  text-decoration: none;
+  font-weight: 500;
+  transition:
+    background 0.18s,
+    color 0.18s;
+}
+.u415-a:hover {
+  background: var(--ux-surface-2);
+  color: var(--ux-ink);
+}
+.u415-cur {
+  padding: 4px 8px;
+  font-weight: 700;
+  color: var(--ux-ink);
+}
+.u415-sep {
+  color: var(--ux-ink-3);
+  opacity: 0.6;
+  user-select: none;
+}
+.u415-dots {
+  height: 26px;
+  min-width: 30px;
+  padding: 0 7px;
+  border: 1px solid var(--ux-line-2);
+  border-radius: 8px;
+  background: var(--ux-surface-2);
+  color: var(--ux-ink-2);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+  transition:
+    transform 0.35s var(--ux-spring),
+    background 0.18s,
+    color 0.18s;
+}
+.u415-dots:hover {
+  color: var(--ux-ink);
+  transform: scale(1.06);
+}
+.u415-dots:active {
+  transform: scale(0.92);
+}
+.u415-mid {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  animation: u415-in 0.35s var(--ux-spring);
+}
+@keyframes u415-in {
+  from {
+    opacity: 0;
+    transform: translateX(-8px) scale(0.94);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .u415,
+  .u415 * {
+    animation-duration: 0.001ms !important;
+    transition-duration: 0.001ms !important;
+  }
+}

@@ -1,12 +1,20 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { QrCode, ShieldCheck, Tag } from "lucide-react";
-import { Button, Card, Input, Select, Skeleton, Textarea } from "@/components/ui/primitives";
+import { Button, Card, Input, Modal, Select, Skeleton, Textarea } from "@/components/ui/primitives";
 import { formatVnd } from "@/lib/utils";
 import { useApp } from "@/components/providers/AppProviders";
+import { CheckoutSteps } from "@/components/ux/CheckoutSteps";
+import { SlideToConfirm } from "@/components/ux/SlideToConfirm";
+import { PinKeypad, type PinVerifyResult } from "@/components/ux/PinKeypad";
+import {
+  VoucherTicketCard,
+  VoucherTicketSkeleton,
+  type VoucherTicketData,
+} from "@/components/ux/VoucherTicketCard";
 
 interface AddressRow {
   id: string;
@@ -24,9 +32,14 @@ interface ProvinceRow {
   wards: string[];
 }
 
+interface CheckoutVoucherRow extends VoucherTicketData {
+  usable: boolean;
+}
+
 export default function CheckoutPage() {
   const router = useRouter();
-  const { user, authLoading, refreshCart, toast } = useApp();
+  const { user, authLoading, refreshCart, refreshUser, toast } = useApp();
+  const formRef = useRef<HTMLFormElement | null>(null);
 
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
@@ -53,8 +66,17 @@ export default function CheckoutPage() {
   const [vatPercent, setVatPercent] = useState(0);
 
   const [voucherCode, setVoucherCode] = useState("");
-  const [appliedVoucher, setAppliedVoucher] = useState<{ code: string; title: string; estimatedDiscountVnd: number; discountType: string } | null>(null);
-  const [myVouchers, setMyVouchers] = useState<Array<{ id: string; code: string; title: string; usable: boolean }>>([]);
+  const [voucherError, setVoucherError] = useState(false);
+  const [appliedVoucher, setAppliedVoucher] = useState<{
+    code: string;
+    title: string;
+    estimatedDiscountVnd: number;
+    discountType: string;
+  } | null>(null);
+  const [myVouchers, setMyVouchers] = useState<CheckoutVoucherRow[]>([]);
+
+  const [pinModalOpen, setPinModalOpen] = useState(false);
+  const [slideResetSignal, setSlideResetSignal] = useState(0);
 
   useEffect(() => {
     if (authLoading) return;
@@ -98,7 +120,7 @@ export default function CheckoutPage() {
         setSurchargeVnd(polData.delivery?.surchargeVnd ?? 0);
         setVatPercent(polData.store?.vatPercent ?? 0);
 
-        setMyVouchers((vData.vouchers || []).filter((v: { usable: boolean }) => v.usable));
+        setMyVouchers((vData.vouchers || []).filter((v: CheckoutVoucherRow) => v.usable));
       })
       .finally(() => setLoading(false));
   }, [authLoading, user, router]);
@@ -106,6 +128,7 @@ export default function CheckoutPage() {
   const applyVoucher = async (codeToTest?: string) => {
     const code = (codeToTest ?? voucherCode).trim().toUpperCase();
     if (!code) return;
+    setVoucherError(false);
     const res = await fetch("/api/vouchers/validate", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -113,7 +136,9 @@ export default function CheckoutPage() {
     });
     const d = await res.json();
     if (!res.ok) {
-      toast(d.error || "Mã voucher không hợp lệ.", "error");
+      setVoucherError(true);
+      window.setTimeout(() => setVoucherError(false), 500);
+      toast(d.error || "Mã giảm giá không hợp lệ.", "error");
       return;
     }
     setVoucherCode(d.voucher.code);
@@ -132,8 +157,32 @@ export default function CheckoutPage() {
   const vatVnd = vatPercent > 0 ? Math.round((taxable * vatPercent) / 100) : 0;
   const totalVnd = Math.max(0, taxable + vatVnd);
 
-  const handlePlaceOrder = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const validateBeforePin = (): boolean => {
+    if (selectedAddressId === "new") {
+      if (
+        recipientName.trim().length < 2 ||
+        recipientPhone.trim().length < 8 ||
+        streetAddress.trim().length < 4
+      ) {
+        toast("Vui lòng nhập đầy đủ tên người nhận, số điện thoại và địa chỉ giao hàng.", "error");
+        setSlideResetSignal((n) => n + 1);
+        return false;
+      }
+    }
+    if (!requestedDeliveryDate || !requestedDeliverySlot) {
+      toast("Vui lòng chọn ngày và khung giờ giao hàng.", "error");
+      setSlideResetSignal((n) => n + 1);
+      return false;
+    }
+    return true;
+  };
+
+  const handleOpenPinModal = () => {
+    if (!validateBeforePin()) return;
+    setPinModalOpen(true);
+  };
+
+  const submitOrderWithPin = async (orderPin: string): Promise<PinVerifyResult> => {
     setSubmitting(true);
     try {
       const payload =
@@ -144,6 +193,7 @@ export default function CheckoutPage() {
               requestedDeliveryDate,
               requestedDeliverySlot,
               voucherCode: appliedVoucher?.code || undefined,
+              orderPin,
               paymentMethod: "VIETQR",
             }
           : {
@@ -156,6 +206,7 @@ export default function CheckoutPage() {
               requestedDeliveryDate,
               requestedDeliverySlot,
               voucherCode: appliedVoucher?.code || undefined,
+              orderPin,
               paymentMethod: "VIETQR",
             };
 
@@ -166,22 +217,62 @@ export default function CheckoutPage() {
       });
       const d = await res.json();
       if (!res.ok) {
+        if (d.code === "INVALID_PIN" || d.code === "PIN_LOCKED") {
+          return {
+            ok: false,
+            error: d.error,
+            lockedUntil: d.details?.lockedUntil || null,
+            attemptsUsed: d.details?.attemptsUsed,
+            maxAttempts: d.details?.maxAttempts || 5,
+          };
+        }
         toast(d.error || "Không thể tạo đơn hàng.", "error");
-        return;
+        setPinModalOpen(false);
+        setSlideResetSignal((n) => n + 1);
+        return { ok: false, error: d.error };
       }
 
       await refreshCart();
       toast(`Đặt hàng thành công: ${d.order.orderCode}`, "success");
-      router.push(`/orders/${d.order.orderCode}`);
+      window.setTimeout(() => {
+        router.push(`/orders/${d.order.orderCode}`);
+      }, 650);
+      return { ok: true };
     } finally {
       setSubmitting(false);
     }
   };
 
+  const handleFirstTimePinSetup = async (newPin: string) => {
+    const res = await fetch("/api/account/pin", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ orderPin: newPin }),
+    });
+    const d = await res.json();
+    if (!res.ok) {
+      toast(d.error || "Không thể lưu mã PIN.", "error");
+      return;
+    }
+    await refreshUser();
+    toast("Đã lưu mã PIN 6 số. Đang tạo đơn hàng...", "success");
+    await submitOrderWithPin(newPin);
+  };
+
   if (loading) {
     return (
-      <div className="mx-auto max-w-5xl px-4 py-10">
-        <Skeleton className="h-96 w-full" />
+      <div className="mx-auto max-w-6xl px-4 sm:px-6 py-10 space-y-6">
+        <Skeleton className="h-14 w-full" />
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
+          <div className="lg:col-span-7 space-y-4">
+            <Skeleton className="h-56 w-full" />
+            <Skeleton className="h-36 w-full" />
+          </div>
+          <div className="lg:col-span-5 space-y-4">
+            <VoucherTicketSkeleton count={2} />
+            <Skeleton className="h-64 w-full" />
+          </div>
+        </div>
       </div>
     );
   }
@@ -190,7 +281,10 @@ export default function CheckoutPage() {
     return (
       <div className="mx-auto max-w-3xl px-4 py-16 text-center space-y-4">
         <h1 className="font-serif-heading text-3xl font-bold">Giỏ hàng đang trống</h1>
-        <Link href="/menu" className="inline-flex h-11 items-center rounded-full bg-[#10083F] px-6 text-sm font-semibold text-white">
+        <Link
+          href="/menu"
+          className="inline-flex h-11 items-center rounded-full bg-[#10083F] px-6 text-sm font-semibold text-white"
+        >
           Chọn bánh ngay
         </Link>
       </div>
@@ -200,12 +294,27 @@ export default function CheckoutPage() {
   const currentProvince = provinces.find((p) => p.name === province);
 
   return (
-    <form onSubmit={handlePlaceOrder} className="mx-auto max-w-6xl px-4 sm:px-6 py-10 space-y-8">
-      <div>
-        <h1 className="font-serif-heading text-4xl font-bold">Thanh toán đơn hàng</h1>
-        <p className="text-sm text-[var(--text-secondary)] mt-1">
-          Giá sản phẩm, phí giao hàng và ưu đãi được tính toán chính xác ở máy chủ.
-        </p>
+    <form
+      ref={formRef}
+      onSubmit={(e) => {
+        e.preventDefault();
+        handleOpenPinModal();
+      }}
+      className="mx-auto max-w-6xl px-4 sm:px-6 py-8 sm:py-10 space-y-8"
+    >
+      <div className="space-y-5">
+        <CheckoutSteps
+          currentStep={pinModalOpen ? 2 : 1}
+          onSelectStep={(step) => {
+            if (step === 0) router.push("/cart");
+          }}
+        />
+        <div>
+          <h1 className="font-serif-heading text-3xl sm:text-4xl font-bold">Thanh toán đơn hàng</h1>
+          <p className="text-sm text-[var(--text-secondary)] mt-1">
+            Giá sản phẩm, phí giao hàng và ưu đãi được tính toán chính xác ở máy chủ.
+          </p>
+        </div>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
@@ -350,7 +459,7 @@ export default function CheckoutPage() {
                 </div>
                 <p className="text-xs text-[var(--text-secondary)] mt-1">
                   Hệ thống chỉ hỗ trợ thanh toán qua VietQR. Mã QR cùng số tiền và nội dung chuyển khoản
-                  chính xác sẽ được tạo ngay sau khi bạn nhấn Đặt hàng.
+                  chính xác sẽ được tạo ngay sau khi bạn xác thực mã PIN 6 số.
                 </p>
               </div>
             </div>
@@ -371,9 +480,11 @@ export default function CheckoutPage() {
               ))}
             </ul>
 
-            <div className="space-y-2 pt-2 border-t border-[var(--border-subtle)]">
-              <div className="flex gap-2">
-                <Input
+            <div className="space-y-3 pt-2 border-t border-[var(--border-subtle)]">
+              <div className={`u445-row ${voucherError ? "is-err" : ""}`}>
+                <input
+                  type="text"
+                  className="u445-in"
                   placeholder="Nhập mã giảm giá..."
                   value={voucherCode}
                   onChange={(e) => setVoucherCode(e.target.value.toUpperCase())}
@@ -390,22 +501,28 @@ export default function CheckoutPage() {
                     Bỏ mã
                   </Button>
                 ) : (
-                  <Button type="button" variant="secondary" onClick={() => applyVoucher()}>
-                    <Tag className="h-4 w-4" /> Áp dụng
-                  </Button>
+                  <button
+                    type="button"
+                    className="u445-btn inline-flex items-center gap-1.5"
+                    onClick={() => applyVoucher()}
+                  >
+                    <Tag className="h-3.5 w-3.5" /> Áp dụng
+                  </button>
                 )}
               </div>
+
               {myVouchers.length > 0 ? (
-                <div className="flex flex-wrap gap-1.5 pt-1">
-                  {myVouchers.slice(0, 4).map((v) => (
-                    <button
+                <div className="space-y-2.5 pt-1">
+                  <p className="text-xs font-semibold text-[var(--text-muted)]">
+                    Chạm vào thẻ ưu đãi để áp dụng ngay:
+                  </p>
+                  {myVouchers.slice(0, 3).map((v) => (
+                    <VoucherTicketCard
                       key={v.id}
-                      type="button"
-                      onClick={() => applyVoucher(v.code)}
-                      className="rounded-full border border-[var(--border-strong)] bg-[var(--surface-muted)] px-2.5 py-1 text-[11px] font-semibold hover:border-[#10083F] cursor-pointer"
-                    >
-                      {v.code}
-                    </button>
+                      voucher={v}
+                      applied={appliedVoucher?.code === v.code}
+                      onSelect={(ticket) => applyVoucher(ticket.code)}
+                    />
                   ))}
                 </div>
               ) : null}
@@ -417,8 +534,8 @@ export default function CheckoutPage() {
                 <span className="tabular-nums">{formatVnd(subtotalVnd)}</span>
               </div>
               {discount > 0 ? (
-                <div className="flex justify-between text-[#4D571B] dark:text-[#D9E496]">
-                  <span>Giảm giá voucher ({appliedVoucher?.code})</span>
+                <div className="flex justify-between text-[#119C72] font-semibold">
+                  <span>Giảm giá ({appliedVoucher?.code})</span>
                   <span className="tabular-nums">−{formatVnd(discount)}</span>
                 </div>
               ) : null}
@@ -434,7 +551,7 @@ export default function CheckoutPage() {
               ) : null}
               {vatVnd > 0 ? (
                 <div className="flex justify-between">
-                  <span className="text-[var(--text-secondary)]">VAT ({vatPercent}%)</span>
+                  <span className="text-[var(--text-secondary)]">Thuế GTGT ({vatPercent}%)</span>
                   <span className="tabular-nums">{formatVnd(vatVnd)}</span>
                 </div>
               ) : null}
@@ -446,13 +563,62 @@ export default function CheckoutPage() {
               </div>
             </div>
 
-            <Button type="submit" size="lg" className="w-full" loading={submitting}>
-              <ShieldCheck className="h-4 w-4" />
-              Đặt hàng &amp; Tạo mã VietQR
-            </Button>
+            <div className="space-y-2">
+              <SlideToConfirm
+                label={`Trượt để đặt hàng (${formatVnd(totalVnd)})`}
+                confirmedLabel="Đang mở xác thực mã PIN..."
+                disabled={submitting}
+                resetSignal={slideResetSignal}
+                onConfirm={handleOpenPinModal}
+              />
+              <p className="text-center text-[11.5px] text-[var(--text-muted)] flex items-center justify-center gap-1">
+                <ShieldCheck className="h-3.5 w-3.5 text-[#119C72]" />
+                Cần nhập mã PIN 6 số để xác nhận đặt hàng an toàn
+              </p>
+            </div>
           </Card>
         </div>
       </div>
+
+      <Modal
+        open={pinModalOpen}
+        onClose={() => {
+          if (submitting) return;
+          setPinModalOpen(false);
+          setSlideResetSignal((n) => n + 1);
+        }}
+        title={
+          user?.hasOrderPin
+            ? "Xác thực mã PIN đặt hàng"
+            : "Tạo mã PIN 6 số lần đầu"
+        }
+        centerTitle
+      >
+        <div className="space-y-4">
+          <div className="rounded-xl bg-[var(--surface-muted)] px-4 py-2.5 text-center text-xs text-[var(--text-secondary)]">
+            Tổng thanh toán VietQR:{" "}
+            <strong className="text-[var(--text-primary)] tabular-nums">
+              {formatVnd(totalVnd)}
+            </strong>
+          </div>
+
+          {user?.hasOrderPin ? (
+            <PinKeypad
+              mode="verify"
+              lockedUntil={user.pinLockedUntil || null}
+              disabled={submitting}
+              onVerifyPin={submitOrderWithPin}
+            />
+          ) : (
+            <PinKeypad
+              mode="setup"
+              subtitle="Tài khoản của bạn chưa có mã PIN đặt hàng. Hãy tạo 6 chữ số để hoàn tất đơn ngay."
+              disabled={submitting}
+              onCompleteSetup={handleFirstTimePinSetup}
+            />
+          )}
+        </div>
+      </Modal>
     </form>
   );
 }

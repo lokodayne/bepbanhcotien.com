@@ -1,0 +1,91 @@
+/* Lucian UX/UI Prompt #416 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#416 */
+
+.u416 {
+  --ux-surface: var(--surface-card, #ffffff);
+  --ux-surface-2: var(--surface-muted, #f3ece7);
+  --ux-ink: var(--text-primary, #10083f);
+  --ux-ink-2: var(--text-secondary, #4c4461);
+  --ux-line: var(--border-subtle, rgba(16, 8, 63, 0.09));
+  --ux-shadow: rgba(16, 8, 63, 0.16);
+  --ux-spring: cubic-bezier(0.34, 1.45, 0.64, 1);
+
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  padding: 4px;
+  border-radius: 999px;
+  background: var(--ux-surface-2);
+  box-shadow: inset 0 0 0 1px var(--ux-line);
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.u416::-webkit-scrollbar {
+  display: none;
+}
+.dark .u416 {
+  --ux-surface: #f6dde0;
+  --ux-surface-2: var(--surface-muted, #252038);
+  --ux-ink: #10083f;
+  --ux-ink-2: rgba(247, 244, 251, 0.72);
+  --ux-line: rgba(255, 255, 255, 0.1);
+  --ux-shadow: rgba(0, 0, 0, 0.45);
+}
+
+.u416-thumb {
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  left: 0;
+  border-radius: 999px;
+  background: #10083f;
+  box-shadow: 0 4px 12px -4px var(--ux-shadow);
+  pointer-events: none;
+  z-index: 1;
+  transition:
+    transform 0.42s var(--ux-spring),
+    width 0.42s var(--ux-spring);
+}
+.dark .u416-thumb {
+  background: #f6dde0;
+}
+
+.u416-tab {
+  position: relative;
+  z-index: 2;
+  border: 0;
+  background: transparent;
+  padding: 8px 16px;
+  border-radius: 999px;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--ux-ink-2);
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    color 0.22s,
+    transform 0.2s;
+}
+.u416-tab:hover {
+  color: var(--text-primary, #10083f);
+}
+.u416-tab[aria-selected="true"] {
+  color: #ffffff;
+}
+.dark .u416-tab[aria-selected="true"] {
+  color: #10083f;
+}
+.u416-tab:active {
+  transform: scale(0.96);
+}
+.u416-tab:focus-visible {
+  outline: 2px solid #10083f;
+  outline-offset: -2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .u416,
+  .u416 * {
+    transition-duration: 0.001ms !important;
+  }
+}

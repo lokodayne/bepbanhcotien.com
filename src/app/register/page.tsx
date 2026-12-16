@@ -1,40 +1,81 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Eye, EyeOff } from "lucide-react";
+import { ArrowLeft, ShieldCheck } from "lucide-react";
 import { LoopliAuthShell } from "@/components/auth/LoopliAuthShell";
 import { useApp } from "@/components/providers/AppProviders";
+import {
+  SignupPasswordField,
+  SignupWakeButton,
+  evaluatePasswordStrength,
+} from "@/components/ux/SignupPasswordField";
+import { PinKeypad } from "@/components/ux/PinKeypad";
 
 export default function RegisterPage() {
   const router = useRouter();
   const { refreshUser, refreshCart, toast } = useApp();
 
+  const [step, setStep] = useState<"info" | "pin">("info");
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [acceptTerms, setAcceptTerms] = useState(true);
-  const [showPass, setShowPass] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [done, setDone] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const passStats = useMemo(() => evaluatePasswordStrength(password), [password]);
+  const infoReady =
+    name.trim().length >= 2 &&
+    phone.trim().length >= 9 &&
+    passStats.allValid &&
+    confirmPassword === password &&
+    acceptTerms;
+
+  const handleContinueToPin = (e: React.FormEvent) => {
     e.preventDefault();
+    setErrorMsg("");
+    if (name.trim().length < 2) {
+      setErrorMsg("Vui lòng nhập họ và tên tối thiểu 2 ký tự.");
+      return;
+    }
+    if (!passStats.allValid) {
+      setErrorMsg("Mật khẩu cần tối thiểu 8 ký tự, gồm ít nhất 1 chữ số và 1 ký tự đặc biệt.");
+      return;
+    }
+    if (password !== confirmPassword) {
+      setErrorMsg("Mật khẩu nhập lại không khớp.");
+      return;
+    }
+    setStep("pin");
+  };
+
+  const handleCompletePin = async (orderPin: string) => {
     setErrorMsg("");
     setLoading(true);
     try {
       const res = await fetch("/api/auth/register", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name, phone, password, confirmPassword, acceptTerms }),
+        body: JSON.stringify({
+          name,
+          phone,
+          password,
+          confirmPassword,
+          orderPin,
+          acceptTerms,
+        }),
       });
       const data = await res.json();
       if (!res.ok) {
         setErrorMsg(data.error || "Đăng ký thất bại.");
+        setStep("info");
         return;
       }
+      setDone(true);
       await refreshUser();
       await refreshCart();
       toast(
@@ -49,8 +90,12 @@ export default function RegisterPage() {
 
   return (
     <LoopliAuthShell
-      title="Tạo tài khoản mới"
-      subtitle="Đăng ký nhanh để dùng ngay và nhận 2 mã giảm giá 15% (tối đa 45.000đ) cùng 3 mã miễn phí giao hàng."
+      title={step === "info" ? "Tạo tài khoản mới" : "Thiết lập mã PIN đặt hàng"}
+      subtitle={
+        step === "info"
+          ? "Đăng ký nhanh để dùng ngay và nhận 2 mã giảm giá 15% (tối đa 45.000đ) cùng 3 mã miễn phí giao hàng."
+          : "Tạo mã PIN bảo mật gồm 6 chữ số để xác nhận mỗi lần đặt bánh."
+      }
     >
       {errorMsg ? (
         <div
@@ -61,109 +106,119 @@ export default function RegisterPage() {
         </div>
       ) : null}
 
-      <form onSubmit={handleSubmit} className="space-y-3.5">
-        <div>
-          <label htmlFor="reg-name" className="block text-[14px] font-bold text-[#10083F] mb-1">
-            Họ và tên
-          </label>
-          <input
-            id="reg-name"
-            type="text"
-            required
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            placeholder="Nguyễn Thị Lan"
-            className="w-full rounded-[14px] border border-[#DDD5E4] bg-white px-4 py-2.5 text-[15.5px] text-[#10083F] outline-none focus:border-[#10083F] focus:ring-3 focus:ring-[#F6DDE0]"
-          />
-        </div>
-
-        <div>
-          <label htmlFor="reg-phone" className="block text-[14px] font-bold text-[#10083F] mb-1">
-            Số điện thoại
-          </label>
-          <input
-            id="reg-phone"
-            type="tel"
-            required
-            autoComplete="tel"
-            value={phone}
-            onChange={(e) => setPhone(e.target.value)}
-            placeholder="0989 223 122"
-            className="w-full rounded-[14px] border border-[#DDD5E4] bg-white px-4 py-2.5 text-[15.5px] text-[#10083F] outline-none focus:border-[#10083F] focus:ring-3 focus:ring-[#F6DDE0]"
-          />
-        </div>
-
-        <div>
-          <label htmlFor="reg-pass" className="block text-[14px] font-bold text-[#10083F] mb-1">
-            Mật khẩu (tối thiểu 8 ký tự)
-          </label>
-          <div className="relative">
+      {step === "info" ? (
+        <form onSubmit={handleContinueToPin} className="space-y-3.5">
+          <div>
+            <label htmlFor="reg-name" className="block text-[14px] font-bold text-[#10083F] dark:text-[#F7F4FB] mb-1">
+              Họ và tên
+            </label>
             <input
-              id="reg-pass"
-              type={showPass ? "text" : "password"}
+              id="reg-name"
+              type="text"
+              required
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="Nguyễn Thị Lan"
+              className="w-full rounded-[14px] border border-[#DDD5E4] bg-[var(--surface-card)] px-4 py-2.5 text-[15.5px] text-[var(--text-primary)] outline-none focus:border-[#10083F] focus:ring-3 focus:ring-[#F6DDE0]"
+            />
+          </div>
+
+          <div>
+            <label htmlFor="reg-phone" className="block text-[14px] font-bold text-[#10083F] dark:text-[#F7F4FB] mb-1">
+              Số điện thoại
+            </label>
+            <input
+              id="reg-phone"
+              type="tel"
+              required
+              autoComplete="tel"
+              value={phone}
+              onChange={(e) => setPhone(e.target.value)}
+              placeholder="0989 223 122"
+              className="w-full rounded-[14px] border border-[#DDD5E4] bg-[var(--surface-card)] px-4 py-2.5 text-[15.5px] text-[var(--text-primary)] outline-none focus:border-[#10083F] focus:ring-3 focus:ring-[#F6DDE0]"
+            />
+          </div>
+
+          <div className="pt-1">
+            <SignupPasswordField
+              value={password}
+              onChange={setPassword}
+              label="Mật khẩu bảo mật"
+            />
+          </div>
+
+          <div>
+            <label htmlFor="reg-confirm" className="block text-[14px] font-bold text-[#10083F] dark:text-[#F7F4FB] mb-1">
+              Nhập lại mật khẩu
+            </label>
+            <input
+              id="reg-confirm"
+              type="password"
               required
               minLength={8}
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="••••••••"
-              className="w-full rounded-[14px] border border-[#DDD5E4] bg-white px-4 py-2.5 pr-11 text-[15.5px] text-[#10083F] outline-none focus:border-[#10083F] focus:ring-3 focus:ring-[#F6DDE0]"
+              value={confirmPassword}
+              onChange={(e) => setConfirmPassword(e.target.value)}
+              placeholder="Nhập lại mật khẩu giống phía trên"
+              className="w-full rounded-[14px] border border-[#DDD5E4] bg-[var(--surface-card)] px-4 py-2.5 text-[15.5px] text-[var(--text-primary)] outline-none focus:border-[#10083F] focus:ring-3 focus:ring-[#F6DDE0]"
             />
+            {confirmPassword && confirmPassword !== password ? (
+              <p className="mt-1 text-xs font-medium text-red-600">Mật khẩu nhập lại chưa khớp.</p>
+            ) : null}
+          </div>
+
+          <label className="flex items-start gap-2 text-sm text-[var(--text-secondary)] cursor-pointer pt-1">
+            <input
+              type="checkbox"
+              checked={acceptTerms}
+              onChange={(e) => setAcceptTerms(e.target.checked)}
+              required
+              className="mt-1"
+            />
+            <span>
+              Tôi đồng ý với{" "}
+              <Link href="/policies" className="font-bold text-[var(--text-primary)] underline">
+                Điều khoản sử dụng và Chính sách bảo mật
+              </Link>
+              .
+            </span>
+          </label>
+
+          <SignupWakeButton
+            ready={infoReady}
+            loading={loading}
+            done={done}
+            label="Tiếp tục tạo mã PIN 6 số"
+            loadingLabel="Đang kiểm tra..."
+          />
+        </form>
+      ) : (
+        <div className="space-y-4">
+          <div className="flex items-center justify-between rounded-2xl bg-[var(--surface-muted)] px-3.5 py-2.5 text-xs text-[var(--text-secondary)]">
+            <span className="inline-flex items-center gap-1.5 font-semibold text-[var(--text-primary)]">
+              <ShieldCheck className="h-4 w-4 text-[#119C72]" />
+              Bước 2/2: Bảo vệ đơn hàng bằng mã PIN
+            </span>
             <button
               type="button"
-              onClick={() => setShowPass((v) => !v)}
-              aria-label="Hiện/ẩn mật khẩu"
-              className="absolute right-3 top-2.5 text-[#58506B] cursor-pointer"
+              onClick={() => setStep("info")}
+              disabled={loading}
+              className="inline-flex items-center gap-1 font-bold text-[var(--text-primary)] hover:underline cursor-pointer"
             >
-              {showPass ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
+              <ArrowLeft className="h-3.5 w-3.5" /> Quay lại
             </button>
           </div>
-        </div>
 
-        <div>
-          <label htmlFor="reg-confirm" className="block text-[14px] font-bold text-[#10083F] mb-1">
-            Nhập lại mật khẩu
-          </label>
-          <input
-            id="reg-confirm"
-            type={showPass ? "text" : "password"}
-            required
-            minLength={8}
-            value={confirmPassword}
-            onChange={(e) => setConfirmPassword(e.target.value)}
-            placeholder="••••••••"
-            className="w-full rounded-[14px] border border-[#DDD5E4] bg-white px-4 py-2.5 text-[15.5px] text-[#10083F] outline-none focus:border-[#10083F] focus:ring-3 focus:ring-[#F6DDE0]"
+          <PinKeypad
+            mode="setup"
+            disabled={loading}
+            onCompleteSetup={handleCompletePin}
           />
         </div>
+      )}
 
-        <label className="flex items-start gap-2 text-sm text-[#3E3752] cursor-pointer pt-1">
-          <input
-            type="checkbox"
-            checked={acceptTerms}
-            onChange={(e) => setAcceptTerms(e.target.checked)}
-            required
-            className="mt-1"
-          />
-          <span>
-            Tôi đồng ý với{" "}
-            <Link href="/policies" className="font-bold text-[#10083F] underline">
-              Điều khoản sử dụng và Chính sách bảo mật
-            </Link>
-            .
-          </span>
-        </label>
-
-        <button
-          type="submit"
-          disabled={loading}
-          className="w-full min-h-[48px] rounded-full bg-[#10083F] py-3.5 text-[15.5px] font-bold text-white transition hover:bg-[#1D125E] disabled:opacity-60 cursor-pointer"
-        >
-          {loading ? "Đang tạo tài khoản..." : "Tạo tài khoản"}
-        </button>
-      </form>
-
-      <p className="mt-5 text-center text-sm text-[#3E3752]">
+      <p className="mt-5 text-center text-sm text-[var(--text-secondary)]">
         Đã có tài khoản?{" "}
-        <Link href="/login" className="font-bold text-[#10083F] hover:underline">
+        <Link href="/login" className="font-bold text-[var(--text-primary)] hover:underline">
           Đăng nhập
         </Link>
       </p>
