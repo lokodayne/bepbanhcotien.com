@@ -336,8 +336,22 @@ export default function OrderDetailPage() {
             </div>
           ) : null}
           {order.cancellationReason ? (
-            <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
-              <strong>Lý do hủy đơn:</strong> {order.cancellationReason}
+            <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900 space-y-1.5">
+              <div>
+                <strong>Lý do hủy đơn:</strong> {order.cancellationReason}
+              </div>
+              <div className="font-semibold">
+                Muốn hoàn tiền vui lòng nhắn{" "}
+                <a
+                  href="https://zalo.me/0989223122"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="underline font-bold"
+                >
+                  0989223122 Zalo
+                </a>{" "}
+                và gửi màn hình chụp đến Zalo.
+              </div>
             </div>
           ) : null}
 
@@ -645,6 +659,19 @@ export default function OrderDetailPage() {
                     thanh toán sau khi đối soát thành công.
                   </p>
                 ) : null}
+
+                <div className="rounded-xl border border-[#EABAC2]/70 bg-[#FDF2F4] dark:bg-[var(--surface-muted)] p-3 text-[12px] text-[#10083F] dark:text-[#F8C9D0] leading-relaxed">
+                  <strong>Hướng dẫn hoàn tiền:</strong> Muốn hoàn tiền vui lòng nhắn{" "}
+                  <a
+                    href="https://zalo.me/0989223122"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="underline font-extrabold"
+                  >
+                    0989223122 Zalo
+                  </a>{" "}
+                  và gửi màn hình chụp đến Zalo.
+                </div>
               </Card>
             ) : null}
           </div>
@@ -742,10 +769,22 @@ export default function OrderDetailPage() {
         description={
           <div className="space-y-3">
             {cancelPreview ? (
-              <div className="rounded-xl bg-[var(--surface-muted)] p-3 text-xs space-y-1">
+              <div className="rounded-xl bg-[var(--surface-muted)] p-3 text-xs space-y-1.5">
                 <div>Phí hủy đơn theo cấu hình: <strong>{formatVnd(cancelPreview.cancellationFeeVnd)}</strong></div>
                 <div>Số tiền hoàn dự kiến: <strong>{formatVnd(cancelPreview.refundAmountVnd)}</strong></div>
                 <div>{cancelPreview.refundStatusText}</div>
+                <div className="pt-1 font-semibold text-[#10083F] dark:text-[#F8C9D0]">
+                  Muốn hoàn tiền vui lòng nhắn{" "}
+                  <a
+                    href="https://zalo.me/0989223122"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="underline font-bold"
+                  >
+                    0989223122 Zalo
+                  </a>{" "}
+                  và gửi màn hình chụp đến Zalo.
+                </div>
               </div>
             ) : null}
             <Textarea

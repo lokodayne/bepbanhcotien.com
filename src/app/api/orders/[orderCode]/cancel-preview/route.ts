@@ -40,7 +40,7 @@ export async function GET(_req: NextRequest, context: { params: Promise<{ orderC
       refundAmountVnd,
       refundStatusText:
         paidAmountVnd > 0
-          ? "Sẽ tạo yêu cầu hoàn tiền để Founder/Admin chuyển khoản hoàn lại sau khi xác minh."
+          ? "Muốn hoàn tiền vui lòng nhắn 0989223122 Zalo và gửi màn hình chụp đến Zalo."
           : "Đơn chưa thanh toán, không phát sinh hoàn tiền.",
     });
   } catch (err) {

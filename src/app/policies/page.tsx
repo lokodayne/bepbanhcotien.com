@@ -41,7 +41,18 @@ export default async function PoliciesPage() {
         <ul className="list-disc pl-5 text-sm text-[var(--text-secondary)] space-y-1.5">
           <li>Khách hàng có thể hủy đơn khi đơn đang Chờ xác nhận hoặc Đã xác nhận nhưng chưa bắt đầu chuẩn bị.</li>
           <li>Phí hủy đơn theo cấu hình hiện tại: <strong>{formatVnd(store?.cancellationFeeVnd ?? 0)}</strong> (0đ nếu lỗi thuộc về cửa hàng).</li>
-          <li>Nếu đơn đã thanh toán, yêu cầu hoàn tiền sẽ được tạo để Founder/Admin chuyển khoản hoàn trả và xác nhận sau khi giao dịch thực tế hoàn tất.</li>
+          <li>
+            <strong>Hướng dẫn hoàn tiền:</strong> Muốn hoàn tiền vui lòng nhắn{" "}
+            <a
+              href="https://zalo.me/0989223122"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-bold text-[#10083F] dark:text-[#F8C9D0] underline"
+            >
+              0989223122 Zalo
+            </a>{" "}
+            và gửi màn hình chụp đến Zalo.
+          </li>
         </ul>
       </Card>
     </div>
