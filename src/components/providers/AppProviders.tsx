@@ -25,6 +25,7 @@ export type SessionUser = {
   hasPassword: boolean;
   hasOrderPin?: boolean;
   pinLockedUntil?: string | null;
+  hasBiometricPasskey?: boolean;
   providers: string[];
   language: string;
   appearance: string;

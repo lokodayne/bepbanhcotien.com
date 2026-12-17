@@ -2,7 +2,7 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Bell, BellRing, Globe, LogOut, MapPin, Palette, Shield, Trash2, User as UserIcon } from "lucide-react";
+import { Bell, BellRing, Globe, LogOut, MapPin, Palette, ScanFace, Shield, Trash2, User as UserIcon } from "lucide-react";
 import { Button, Input, Select, Skeleton, StatusBadge } from "@/components/ui/primitives";
 import { formatDateVi } from "@/lib/utils";
 import { useApp } from "@/components/providers/AppProviders";
@@ -11,6 +11,10 @@ import {
   subscribeCurrentDeviceToPush,
   unsubscribeCurrentDeviceFromPush,
 } from "@/lib/pwa-push";
+import {
+  enrollIosPwaBiometric,
+  isIosPwaBiometricEligible,
+} from "@/lib/pwa-biometric";
 
 type SectionKey = "profile" | "addresses" | "preferences" | "notifications" | "security";
 
@@ -35,9 +39,12 @@ export default function AccountSettingsPage() {
   const [saving, setSaving] = useState(false);
   const [pushPerm, setPushPerm] = useState<NotificationPermission | "unsupported">("default");
   const [pushBusy, setPushBusy] = useState(false);
+  const [iosBioEligible, setIosBioEligible] = useState(false);
+  const [bioBusy, setBioBusy] = useState(false);
 
   useEffect(() => {
     setPushPerm(getNotificationPermissionState());
+    void isIosPwaBiometricEligible().then(setIosBioEligible);
   }, []);
 
   const [name, setName] = useState("");
@@ -541,6 +548,50 @@ export default function AccountSettingsPage() {
             {section === "security" ? (
               <div className="space-y-6">
                 <h2 className="font-serif-heading text-2xl font-bold">Bảo mật &amp; Phiên đăng nhập</h2>
+
+                <div className="rounded-xl border border-[var(--border-subtle)] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="flex items-start gap-3">
+                    <ScanFace className="h-5 w-5 text-[#10083F] dark:text-[#F8C9D0] mt-0.5 shrink-0" />
+                    <div>
+                      <div className="text-sm font-bold">Face ID / Touch ID (Chỉ iPhone / iPad PWA)</div>
+                      <div className="text-xs text-[var(--text-muted)] leading-relaxed mt-0.5">
+                        {iosBioEligible
+                          ? "Dùng Face ID / Touch ID để đăng nhập nhanh và xác thực 2 lớp cùng mã PIN 6 số khi đặt bánh."
+                          : "Tính năng này chỉ hoạt động khi mở ứng dụng PWA đã cài đặt trên iPhone hoặc iPad có hỗ trợ Face ID / Touch ID."}
+                      </div>
+                    </div>
+                  </div>
+                  {iosBioEligible ? (
+                    <div className="flex items-center gap-2 shrink-0">
+                      {user?.hasBiometricPasskey ? (
+                        <StatusBadge label="Đã bật" tone="success" />
+                      ) : null}
+                      <Button
+                        size="sm"
+                        variant={user?.hasBiometricPasskey ? "outline" : "primary"}
+                        loading={bioBusy}
+                        onClick={async () => {
+                          setBioBusy(true);
+                          try {
+                            const res = await enrollIosPwaBiometric();
+                            if (!res.ok) {
+                              toast(res.error || "Không thể bật Face ID / Touch ID.", "error");
+                              return;
+                            }
+                            await refreshUser();
+                            toast(res.message || "Đã bật Face ID / Touch ID thành công!", "success");
+                          } finally {
+                            setBioBusy(false);
+                          }
+                        }}
+                      >
+                        {user?.hasBiometricPasskey ? "Thêm thiết bị" : "Bật Face ID / Touch ID"}
+                      </Button>
+                    </div>
+                  ) : (
+                    <StatusBadge label="Chỉ hỗ trợ iOS PWA" tone="neutral" />
+                  )}
+                </div>
 
                 <div className="rounded-xl border border-[var(--border-subtle)] p-4 flex items-center justify-between">
                   <div className="flex items-center gap-3">

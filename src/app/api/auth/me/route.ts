@@ -24,6 +24,7 @@ export async function GET() {
         hasPassword: Boolean(user.passwordHash),
         hasOrderPin: Boolean(user.orderPinHash),
         pinLockedUntil: user.pinLockedUntil ? user.pinLockedUntil.toISOString() : null,
+        hasBiometricPasskey: (user._count?.webAuthnCredentials || 0) > 0,
         providers: user.authAccounts.map((a) => a.provider),
         language: user.customerProfile?.language || "vi",
         appearance: user.customerProfile?.appearance || "light",

@@ -12,6 +12,7 @@ import {
   evaluatePasswordStrength,
 } from "@/components/ux/SignupPasswordField";
 import { PinKeypad } from "@/components/ux/PinKeypad";
+import { SensitivePrivacyGuard } from "@/components/ux/SensitivePrivacyGuard";
 
 export default function RegisterPage() {
   const router = useRouter();
@@ -106,6 +107,7 @@ export default function RegisterPage() {
         </div>
       ) : null}
 
+      <SensitivePrivacyGuard label="Khu vực nhập mật khẩu & mã PIN 6 số đang được che đen để chống lộ thông tin.">
       {step === "info" ? (
         <form onSubmit={handleContinueToPin} className="space-y-3.5">
           <div>
@@ -215,6 +217,7 @@ export default function RegisterPage() {
           />
         </div>
       )}
+      </SensitivePrivacyGuard>
 
       <p className="mt-5 text-center text-sm text-[var(--text-secondary)]">
         Đã có tài khoản?{" "}

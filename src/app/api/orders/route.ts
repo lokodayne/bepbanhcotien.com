@@ -11,6 +11,7 @@ import { dispatchNotification, dispatchStaffNotification } from "@/lib/notificat
 import { writeAuditLog } from "@/lib/audit";
 import { getClientIp } from "@/lib/security/csrf";
 import { verifyPassword } from "@/lib/security/password";
+import { verifyBiometricOrderToken } from "@/lib/security/webauthn";
 
 export const runtime = "nodejs";
 
@@ -29,6 +30,7 @@ const CreateOrderSchema = z.object({
     .string()
     .regex(/^\d{6}$/, "Mã PIN đặt hàng phải gồm đúng 6 chữ số.")
     .optional(),
+  biometricOrderToken: z.string().min(20).optional(),
   paymentMethod: z.literal("VIETQR", {
     errorMap: () => ({ message: "Hệ thống chỉ hỗ trợ thanh toán qua VietQR." }),
   }),
@@ -100,6 +102,17 @@ export async function POST(req: NextRequest) {
         { status: 423 }
       );
     }
+    if (parsed.biometricOrderToken) {
+      const bioOk = verifyBiometricOrderToken(parsed.biometricOrderToken, session.userId);
+      if (!bioOk) {
+        return jsonError(
+          "Phiên xác thực Face ID / Touch ID đã hết hạn. Vui lòng xác thực lại.",
+          401,
+          "INVALID_BIOMETRIC_TOKEN"
+        );
+      }
+    }
+
     if (!pinUser.orderPinHash) {
       return jsonError(
         "Bạn chưa thiết lập mã PIN đặt hàng 6 số. Vui lòng tạo mã PIN trước khi đặt hàng.",

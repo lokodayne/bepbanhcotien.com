@@ -3,13 +3,19 @@
 import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { QrCode, ShieldCheck, Tag } from "lucide-react";
+import { QrCode, ScanFace, ShieldCheck, Tag } from "lucide-react";
 import { Button, Card, Input, Modal, Select, Skeleton, Textarea } from "@/components/ui/primitives";
 import { formatVnd } from "@/lib/utils";
 import { useApp } from "@/components/providers/AppProviders";
 import { CheckoutSteps } from "@/components/ux/CheckoutSteps";
 import { SlideToConfirm } from "@/components/ux/SlideToConfirm";
 import { PinKeypad, type PinVerifyResult } from "@/components/ux/PinKeypad";
+import { SensitivePrivacyGuard } from "@/components/ux/SensitivePrivacyGuard";
+import {
+  authenticateIosPwaBiometric,
+  enrollIosPwaBiometric,
+  isIosPwaBiometricEligible,
+} from "@/lib/pwa-biometric";
 import {
   VoucherTicketCard,
   VoucherTicketSkeleton,
@@ -77,6 +83,13 @@ export default function CheckoutPage() {
 
   const [pinModalOpen, setPinModalOpen] = useState(false);
   const [slideResetSignal, setSlideResetSignal] = useState(0);
+  const [iosBioEligible, setIosBioEligible] = useState(false);
+  const [biometricToken, setBiometricToken] = useState<string | null>(null);
+  const [bioBusy, setBioBusy] = useState(false);
+
+  useEffect(() => {
+    void isIosPwaBiometricEligible().then(setIosBioEligible);
+  }, []);
 
   useEffect(() => {
     if (authLoading) return;
@@ -179,7 +192,38 @@ export default function CheckoutPage() {
 
   const handleOpenPinModal = () => {
     if (!validateBeforePin()) return;
+    setBiometricToken(null);
     setPinModalOpen(true);
+  };
+
+  const handleCheckoutBiometric = async () => {
+    setBioBusy(true);
+    try {
+      const res = await authenticateIosPwaBiometric("ORDER");
+      if (!res.ok || !res.biometricOrderToken) {
+        toast(res.error || "Xác thực Face ID / Touch ID thất bại.", "error");
+        return;
+      }
+      setBiometricToken(res.biometricOrderToken);
+      toast("Đã xác thực Face ID / Touch ID! Nhập mã PIN 6 số để hoàn tất.", "success");
+    } finally {
+      setBioBusy(false);
+    }
+  };
+
+  const handleEnrollBiometricHere = async () => {
+    setBioBusy(true);
+    try {
+      const res = await enrollIosPwaBiometric();
+      if (!res.ok) {
+        toast(res.error || "Không thể bật Face ID / Touch ID.", "error");
+        return;
+      }
+      await refreshUser();
+      toast(res.message || "Đã bật Face ID / Touch ID thành công!", "success");
+    } finally {
+      setBioBusy(false);
+    }
   };
 
   const submitOrderWithPin = async (orderPin: string): Promise<PinVerifyResult> => {
@@ -194,6 +238,7 @@ export default function CheckoutPage() {
               requestedDeliverySlot,
               voucherCode: appliedVoucher?.code || undefined,
               orderPin,
+              biometricOrderToken: biometricToken || undefined,
               paymentMethod: "VIETQR",
             }
           : {
@@ -207,6 +252,7 @@ export default function CheckoutPage() {
               requestedDeliverySlot,
               voucherCode: appliedVoucher?.code || undefined,
               orderPin,
+              biometricOrderToken: biometricToken || undefined,
               paymentMethod: "VIETQR",
             };
 
@@ -585,39 +631,89 @@ export default function CheckoutPage() {
         onClose={() => {
           if (submitting) return;
           setPinModalOpen(false);
+          setBiometricToken(null);
           setSlideResetSignal((n) => n + 1);
         }}
         title={
           user?.hasOrderPin
-            ? "Xác thực mã PIN đặt hàng"
+            ? iosBioEligible && user?.hasBiometricPasskey && !biometricToken
+              ? "Xác thực Face ID / Touch ID"
+              : "Xác thực mã PIN đặt hàng"
             : "Tạo mã PIN 6 số lần đầu"
         }
         centerTitle
       >
-        <div className="space-y-4">
-          <div className="rounded-xl bg-[var(--surface-muted)] px-4 py-2.5 text-center text-xs text-[var(--text-secondary)]">
-            Tổng thanh toán VietQR:{" "}
-            <strong className="text-[var(--text-primary)] tabular-nums">
-              {formatVnd(totalVnd)}
-            </strong>
-          </div>
+        <SensitivePrivacyGuard
+          active={pinModalOpen}
+          label="Khu vực nhập mã PIN 6 số đang được che đen để chống chụp/quay màn hình."
+        >
+          <div className="space-y-4">
+            <div className="rounded-xl bg-[var(--surface-muted)] px-4 py-2.5 text-center text-xs text-[var(--text-secondary)]">
+              Tổng thanh toán VietQR:{" "}
+              <strong className="text-[var(--text-primary)] tabular-nums">
+                {formatVnd(totalVnd)}
+              </strong>
+            </div>
 
-          {user?.hasOrderPin ? (
-            <PinKeypad
-              mode="verify"
-              lockedUntil={user.pinLockedUntil || null}
-              disabled={submitting}
-              onVerifyPin={submitOrderWithPin}
-            />
-          ) : (
-            <PinKeypad
-              mode="setup"
-              subtitle="Tài khoản của bạn chưa có mã PIN đặt hàng. Hãy tạo 6 chữ số để hoàn tất đơn ngay."
-              disabled={submitting}
-              onCompleteSetup={handleFirstTimePinSetup}
-            />
-          )}
-        </div>
+            {iosBioEligible && user?.hasBiometricPasskey && !biometricToken ? (
+              <div className="space-y-3 py-3 text-center">
+                <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-[#F6DDE0] text-[#10083F]">
+                  <ScanFace className="h-8 w-8" />
+                </div>
+                <p className="text-sm font-bold text-[var(--text-primary)]">
+                  Bước 1/2: Xác thực Face ID / Touch ID
+                </p>
+                <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
+                  Xác thực sinh trắc học trên iPhone/iPad PWA trước khi nhập mã PIN 6 số đặt đơn.
+                </p>
+                <Button
+                  type="button"
+                  size="lg"
+                  className="w-full"
+                  loading={bioBusy}
+                  onClick={handleCheckoutBiometric}
+                >
+                  <ScanFace className="h-4 w-4" />
+                  Xác thực bằng Face ID / Touch ID
+                </Button>
+              </div>
+            ) : user?.hasOrderPin ? (
+              <div className="space-y-3">
+                {biometricToken ? (
+                  <p className="rounded-xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 px-3 py-2 text-center text-xs font-semibold text-emerald-800 dark:text-emerald-200">
+                    ✓ Đã xác thực Face ID / Touch ID — Bước 2/2: Nhập mã PIN 6 số
+                  </p>
+                ) : null}
+
+                <PinKeypad
+                  mode="verify"
+                  lockedUntil={user.pinLockedUntil || null}
+                  disabled={submitting}
+                  onVerifyPin={submitOrderWithPin}
+                />
+
+                {iosBioEligible && !user?.hasBiometricPasskey ? (
+                  <button
+                    type="button"
+                    disabled={bioBusy}
+                    onClick={handleEnrollBiometricHere}
+                    className="w-full inline-flex items-center justify-center gap-1.5 rounded-xl border border-[var(--border-strong)] bg-[var(--surface-muted)] py-2 text-xs font-bold text-[var(--text-primary)] hover:bg-[#F6DDE0] hover:text-[#10083F] transition cursor-pointer"
+                  >
+                    <ScanFace className="h-4 w-4" />
+                    {bioBusy ? "Đang bật..." : "Bật thêm Face ID / Touch ID cho thiết bị này"}
+                  </button>
+                ) : null}
+              </div>
+            ) : (
+              <PinKeypad
+                mode="setup"
+                subtitle="Tài khoản của bạn chưa có mã PIN đặt hàng. Hãy tạo 6 chữ số để hoàn tất đơn ngay."
+                disabled={submitting}
+                onCompleteSetup={handleFirstTimePinSetup}
+              />
+            )}
+          </div>
+        </SensitivePrivacyGuard>
       </Modal>
     </form>
   );

@@ -8,6 +8,13 @@ import {
   verifyWebhookSignature,
 } from "@/lib/payments/vietqr";
 import { getSmtpMailerConfig } from "@/lib/email/mailer";
+import {
+  issueBiometricOrderToken,
+  toBase64Url,
+  verifyBiometricOrderToken,
+  verifyClientDataJson,
+  verifyWebAuthnAssertionSignature,
+} from "@/lib/security/webauthn";
 
 describe("security & VietQR primitives", () => {
   it("hashes and verifies passwords with Argon2id", () => {
@@ -73,5 +80,47 @@ describe("security & VietQR primitives", () => {
     if (prevUser !== undefined) process.env.SMTP_USER = prevUser;
     if (prevPass !== undefined) process.env.SMTP_PASS = prevPass;
     if (prevFrom !== undefined) process.env.EMAIL_FROM = prevFrom;
+  });
+
+  it("verifies WebAuthn ES256 Face ID/Touch ID assertions and biometric order tokens", () => {
+    const { publicKey, privateKey } = crypto.generateKeyPairSync("ec", { namedCurve: "P-256" });
+    const spkiB64 = (publicKey.export({ type: "spki", format: "der" }) as Buffer).toString("base64");
+
+    const challenge = "test_challenge_1234567890";
+    const clientDataRaw = Buffer.from(
+      JSON.stringify({
+        type: "webauthn.get",
+        challenge,
+        origin: "https://bepbanhcotien.vercel.app",
+      })
+    );
+    const clientCheck = verifyClientDataJson({
+      clientDataJSONB64Url: toBase64Url(clientDataRaw),
+      expectedType: "webauthn.get",
+      expectedChallenge: challenge,
+      expectedOrigin: "https://bepbanhcotien.vercel.app",
+    });
+    expect(clientCheck.ok).toBe(true);
+
+    const authDataBuf = Buffer.concat([
+      crypto.createHash("sha256").update("bepbanhcotien.vercel.app").digest(),
+      Buffer.from([0x05, 0, 0, 0, 1]),
+    ]);
+    const clientHash = crypto.createHash("sha256").update(clientDataRaw).digest();
+    const signedData = Buffer.concat([authDataBuf, clientHash]);
+    const sig = crypto.sign("sha256", signedData, privateKey);
+
+    expect(
+      verifyWebAuthnAssertionSignature({
+        publicKeySpkiB64: spkiB64,
+        authenticatorDataBuf: authDataBuf,
+        clientDataRawBuf: clientDataRaw,
+        signatureB64Url: toBase64Url(sig),
+      })
+    ).toBe(true);
+
+    const tok = issueBiometricOrderToken("user_123");
+    expect(verifyBiometricOrderToken(tok, "user_123")).toBe(true);
+    expect(verifyBiometricOrderToken(tok, "user_other")).toBe(false);
   });
 });

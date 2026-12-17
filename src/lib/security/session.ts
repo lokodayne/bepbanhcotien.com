@@ -80,6 +80,7 @@ export async function getCurrentSession() {
           rewardAccount: true,
           authAccounts: { select: { provider: true, createdAt: true } },
           notificationPreference: true,
+          _count: { select: { webAuthnCredentials: true } },
         },
       },
     },

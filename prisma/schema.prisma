@@ -147,6 +147,8 @@ model User {
   feedbacks              Feedback[]
   issueReports           IssueReport[]
   auditLogs              AuditLog[]              @relation("AuditActor")
+  webAuthnCredentials    WebAuthnCredential[]
+  webAuthnChallenges     WebAuthnChallenge[]
 
   @@index([role, status])
   @@index([deletedAt])
@@ -758,4 +760,35 @@ model RateLimitBucket {
   key     String   @unique
   count   Int      @default(0)
   resetAt DateTime
+}
+
+model WebAuthnCredential {
+  id           String    @id @default(cuid())
+  userId       String
+  credentialId String    @unique
+  publicKeySpki String
+  algorithm    Int       @default(-7)
+  counter      Int       @default(0)
+  deviceLabel  String?
+  createdAt    DateTime  @default(now())
+  lastUsedAt   DateTime?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model WebAuthnChallenge {
+  id        String    @id @default(cuid())
+  challenge String    @unique
+  userId    String?
+  purpose   String
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  user User? @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, purpose])
+  @@index([expiresAt])
 }
