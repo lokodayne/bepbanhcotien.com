@@ -15,43 +15,37 @@ export function CivicHero({ showcaseProducts }: CivicHeroProps) {
   return (
     <section className="mx-auto max-w-7xl px-4 sm:px-6 pt-6 sm:pt-8">
       <FadeInUp>
-        <div
-          className="overflow-hidden rounded-[26px] border border-[#EABAC2]/65 p-6 sm:p-10 lg:p-12 shadow-[var(--shadow-card)]"
-          style={{
-            background:
-              "linear-gradient(145deg, #FFFDFB 0%, #FDF2F4 55%, #FCE8EC 100%)",
-          }}
-        >
+        <div className="overflow-hidden rounded-[26px] border border-[#EABAC2]/65 dark:border-white/15 bg-gradient-to-br from-[#FFFDFB] via-[#FDF2F4] to-[#FCE8EC] dark:from-[#1D1830] dark:via-[#231C38] dark:to-[#2B1F36] p-6 sm:p-10 lg:p-12 shadow-[var(--shadow-card)]">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center">
             {/* Left Clear Message + 2 Direct Actions */}
             <div className="lg:col-span-7 space-y-5">
-              <span className="inline-flex items-center gap-2 rounded-full border border-[#10083F]/12 bg-white/95 px-3.5 py-1.5 text-xs sm:text-[13px] font-bold text-[#10083F]">
-                <span className="h-2 w-2 rounded-full bg-[#5C6621]" aria-hidden="true" />
+              <span className="inline-flex items-center gap-2 rounded-full border border-[#10083F]/12 dark:border-white/15 bg-white/95 dark:bg-white/10 px-3.5 py-1.5 text-xs sm:text-[13px] font-bold text-[#10083F] dark:text-[#F8C9D0]">
+                <span className="h-2 w-2 rounded-full bg-[#5C6621] dark:bg-[#A2AD55]" aria-hidden="true" />
                 {SIMPLE_HERO_COPY.badge}
               </span>
 
-              <h1 className="font-display text-[clamp(1.9rem,4.1vw,3.15rem)] font-extrabold leading-[1.14] text-[#10083F]">
+              <h1 className="font-serif-heading text-[clamp(2.1rem,4.5vw,3.5rem)] font-bold leading-[1.08] text-[#10083F] dark:text-[#FAF6F8]">
                 {SIMPLE_HERO_COPY.headline}
               </h1>
 
-              <p className="text-[16px] sm:text-[17px] leading-[1.65] text-[#3E3752] max-w-[54ch]">
+              <p className="text-[16px] sm:text-[17px] leading-[1.65] text-[#3E3752] dark:text-[#DCD4E2] max-w-[54ch]">
                 {SIMPLE_HERO_COPY.description}
               </p>
 
               <div className="flex flex-wrap items-center gap-3 pt-1">
                 <a
                   href="#thuc-don"
-                  className="group inline-flex min-h-[50px] items-center gap-3 rounded-full bg-[#10083F] pl-6 pr-2.5 py-2 text-[15.5px] font-bold text-white hover:bg-[#1D125E] active:scale-[0.98] transition-[transform,background-color] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#10083F]"
+                  className="group inline-flex min-h-[50px] items-center gap-3 rounded-full bg-[#10083F] dark:bg-[#F6DDE0] pl-6 pr-2.5 py-2 text-[15.5px] font-bold text-white dark:text-[#10083F] hover:bg-[#1D125E] active:scale-[0.98] transition-[transform,background-color] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#10083F]"
                 >
                   <span>{SIMPLE_HERO_COPY.primaryCta}</span>
-                  <span className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-[#F6DDE0] text-[#10083F] transition-transform duration-200 group-hover:translate-y-0.5">
+                  <span className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-[#F6DDE0] text-[#10083F] dark:bg-[#10083F] dark:text-white transition-transform duration-200 group-hover:translate-y-0.5">
                     <ArrowDown className="h-4 w-4" />
                   </span>
                 </a>
 
                 <Link
                   href="/dashboard"
-                  className="group inline-flex min-h-[50px] items-center gap-2 rounded-full border border-[#10083F]/20 bg-white/95 px-5 text-[15px] font-bold text-[#10083F] hover:bg-[#F6DDE0]/55 active:scale-[0.98] transition-[transform,background-color] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#10083F]"
+                  className="group inline-flex min-h-[50px] items-center gap-2 rounded-full border border-[#10083F]/20 dark:border-white/20 bg-white/95 dark:bg-white/10 px-5 text-[15px] font-bold text-[#10083F] dark:text-[#FAF6F8] hover:bg-[#F6DDE0]/55 active:scale-[0.98] transition-[transform,background-color] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#10083F]"
                 >
                   <span>{SIMPLE_HERO_COPY.secondaryCta}</span>
                   <ArrowRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5" />

@@ -110,10 +110,15 @@ body {
 h1,
 h2,
 h3,
-.font-serif-heading,
 .font-display {
   font-family: var(--font-display), var(--font-sans), -apple-system, BlinkMacSystemFont, sans-serif;
   letter-spacing: -0.022em;
+  text-wrap: balance;
+}
+
+.font-serif-heading {
+  font-family: var(--font-serif), var(--font-display), Georgia, serif;
+  letter-spacing: -0.015em;
   text-wrap: balance;
 }
 

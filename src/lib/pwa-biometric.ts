@@ -44,25 +44,37 @@ export function isIosOrIpadOs(): boolean {
   return false;
 }
 
-export function getIosBiometricDeviceLabel(): string {
-  if (typeof navigator === "undefined") return "iPhone / iPad PWA";
+export function getPasskeyDeviceLabel(): string {
+  if (typeof navigator === "undefined") return "Thiết bị Passkey";
   const ua = navigator.userAgent || "";
   if (/iPad/i.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1)) {
-    return "iPad PWA (Face ID / Touch ID)";
+    return isRunningAsInstalledPwa() ? "iPad PWA (Face ID / Touch ID)" : "iPad (Passkey)";
   }
-  return "iPhone PWA (Face ID / Touch ID)";
+  if (/iPhone|iPod/i.test(ua)) {
+    return isRunningAsInstalledPwa() ? "iPhone PWA (Face ID / Touch ID)" : "iPhone (Passkey)";
+  }
+  if (/Android/i.test(ua)) {
+    return "Android (Vân tay / Khuôn mặt)";
+  }
+  if (/Mac OS X/i.test(ua)) {
+    return "Mac (Touch ID / Passkey)";
+  }
+  if (/Windows/i.test(ua)) {
+    return "Windows Hello / Passkey";
+  }
+  return "Passkey thiết bị";
+}
+
+export function getIosBiometricDeviceLabel(): string {
+  return getPasskeyDeviceLabel();
 }
 
 /**
- * Strictly returns true ONLY when:
- * 1. Running as an installed PWA (standalone mode)
- * 2. Device is iPhone or iPad (iOS / iPadOS)
- * 3. Device supports Face ID or Touch ID (WebAuthn Platform Authenticator)
+ * Checks whether the current browser / PWA supports WebAuthn platform Passkey
+ * (Face ID, Touch ID, Windows Hello, Android Biometrics).
  */
-export async function isIosPwaBiometricEligible(): Promise<boolean> {
+export async function isDevicePasskeySupported(): Promise<boolean> {
   if (typeof window === "undefined") return false;
-  if (!isRunningAsInstalledPwa()) return false;
-  if (!isIosOrIpadOs()) return false;
   if (
     typeof window.PublicKeyCredential === "undefined" ||
     typeof window.PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable !== "function"
@@ -76,12 +88,25 @@ export async function isIosPwaBiometricEligible(): Promise<boolean> {
   }
 }
 
-export async function enrollIosPwaBiometric(): Promise<{ ok: boolean; message?: string; error?: string }> {
+/**
+ * Strictly returns true ONLY when:
+ * 1. Running as an installed PWA (standalone mode)
+ * 2. Device is iPhone or iPad (iOS / iPadOS)
+ * 3. Device supports Face ID or Touch ID (WebAuthn Platform Authenticator)
+ */
+export async function isIosPwaBiometricEligible(): Promise<boolean> {
+  if (typeof window === "undefined") return false;
+  if (!isRunningAsInstalledPwa()) return false;
+  if (!isIosOrIpadOs()) return false;
+  return isDevicePasskeySupported();
+}
+
+export async function enrollPasskey(): Promise<{ ok: boolean; message?: string; error?: string }> {
   try {
     const optRes = await fetch("/api/auth/webauthn/register/options", { method: "POST" });
     const optData = await optRes.json();
     if (!optRes.ok) {
-      return { ok: false, error: optData.error || "Không thể khởi tạo đăng ký Face ID / Touch ID." };
+      return { ok: false, error: optData.error || "Không thể khởi tạo đăng ký Passkey." };
     }
 
     const opts = optData.options;
@@ -105,7 +130,7 @@ export async function enrollIosPwaBiometric(): Promise<{ ok: boolean; message?: 
 
     const cred = (await navigator.credentials.create({ publicKey })) as PublicKeyCredential | null;
     if (!cred) {
-      return { ok: false, error: "Bạn đã hủy đăng ký Face ID / Touch ID." };
+      return { ok: false, error: "Bạn đã hủy thêm Passkey." };
     }
 
     const response = cred.response as AuthenticatorAttestationResponse;
@@ -113,7 +138,7 @@ export async function enrollIosPwaBiometric(): Promise<{ ok: boolean; message?: 
     if (!spkiBuf) {
       return {
         ok: false,
-        error: "Phiên bản iOS/iPadOS này chưa hỗ trợ xuất khóa Face ID. Vui lòng cập nhật iOS mới hơn.",
+        error: "Trình duyệt hoặc phiên bản hệ điều hành này chưa hỗ trợ xuất khóa Passkey.",
       };
     }
 
@@ -131,23 +156,25 @@ export async function enrollIosPwaBiometric(): Promise<{ ok: boolean; message?: 
         publicKeySpki: bufferToBase64(spkiBuf),
         algorithm,
         clientDataJSON: bufferToBase64Url(response.clientDataJSON),
-        deviceLabel: getIosBiometricDeviceLabel(),
+        deviceLabel: getPasskeyDeviceLabel(),
       }),
     });
     const verifyData = await verifyRes.json();
     if (!verifyRes.ok) {
-      return { ok: false, error: verifyData.error || "Không thể lưu khóa Face ID / Touch ID." };
+      return { ok: false, error: verifyData.error || "Không thể lưu Passkey." };
     }
     return { ok: true, message: verifyData.message };
   } catch (err) {
     if (err instanceof DOMException && err.name === "NotAllowedError") {
-      return { ok: false, error: "Đã hủy xác thực Face ID / Touch ID." };
+      return { ok: false, error: "Đã hủy xác thực Passkey." };
     }
-    return { ok: false, error: "Không thể kích hoạt Face ID / Touch ID trên thiết bị này." };
+    return { ok: false, error: "Thiết bị này chưa bật khóa màn hình / sinh trắc học để tạo Passkey." };
   }
 }
 
-export async function authenticateIosPwaBiometric(
+export const enrollIosPwaBiometric = enrollPasskey;
+
+export async function authenticatePasskey(
   purpose: "LOGIN" | "ORDER",
   identifier?: string
 ): Promise<{
@@ -164,7 +191,7 @@ export async function authenticateIosPwaBiometric(
     });
     const optData = await optRes.json();
     if (!optRes.ok) {
-      return { ok: false, error: optData.error || "Chưa bật Face ID / Touch ID cho tài khoản này." };
+      return { ok: false, error: optData.error || "Chưa bật Passkey / Face ID cho tài khoản này." };
     }
 
     const opts = optData.options;
@@ -181,7 +208,7 @@ export async function authenticateIosPwaBiometric(
 
     const assertion = (await navigator.credentials.get({ publicKey })) as PublicKeyCredential | null;
     if (!assertion) {
-      return { ok: false, error: "Bạn đã hủy xác thực Face ID / Touch ID." };
+      return { ok: false, error: "Bạn đã hủy xác thực Passkey." };
     }
 
     const response = assertion.response as AuthenticatorAssertionResponse;
@@ -199,7 +226,7 @@ export async function authenticateIosPwaBiometric(
     });
     const verifyData = await verifyRes.json();
     if (!verifyRes.ok) {
-      return { ok: false, error: verifyData.error || "Xác thực Face ID / Touch ID thất bại." };
+      return { ok: false, error: verifyData.error || "Xác thực Passkey thất bại." };
     }
     return {
       ok: true,
@@ -208,8 +235,10 @@ export async function authenticateIosPwaBiometric(
     };
   } catch (err) {
     if (err instanceof DOMException && err.name === "NotAllowedError") {
-      return { ok: false, error: "Đã hủy xác thực Face ID / Touch ID." };
+      return { ok: false, error: "Đã hủy xác thực Passkey." };
     }
-    return { ok: false, error: "Không thể xác thực Face ID / Touch ID." };
+    return { ok: false, error: "Không thể xác thực Passkey trên thiết bị này." };
   }
 }
+
+export const authenticateIosPwaBiometric = authenticatePasskey;

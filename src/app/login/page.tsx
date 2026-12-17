@@ -3,12 +3,13 @@
 import React, { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Eye, EyeOff, ScanFace } from "lucide-react";
+import { Eye, EyeOff, KeyRound, ScanFace } from "lucide-react";
 import { LoopliAuthShell } from "@/components/auth/LoopliAuthShell";
 import { useApp } from "@/components/providers/AppProviders";
 import { SensitivePrivacyGuard } from "@/components/ux/SensitivePrivacyGuard";
 import {
-  authenticateIosPwaBiometric,
+  authenticatePasskey,
+  isDevicePasskeySupported,
   isIosPwaBiometricEligible,
 } from "@/lib/pwa-biometric";
 
@@ -39,6 +40,7 @@ function LoginForm() {
   const [showPass, setShowPass] = useState(false);
   const [loading, setLoading] = useState(false);
   const [bioEligible, setBioEligible] = useState(false);
+  const [passkeySupported, setPasskeySupported] = useState(false);
   const [bioLoading, setBioLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState(
     oauthErr ? "Đăng nhập không thành công. Vui lòng thử lại." : ""
@@ -46,13 +48,14 @@ function LoginForm() {
 
   useEffect(() => {
     void isIosPwaBiometricEligible().then(setBioEligible);
+    void isDevicePasskeySupported().then(setPasskeySupported);
   }, []);
 
   const handleBiometricLogin = async () => {
     setErrorMsg("");
     setBioLoading(true);
     try {
-      const res = await authenticateIosPwaBiometric("LOGIN", phone.trim() || undefined);
+      const res = await authenticatePasskey("LOGIN", phone.trim() || undefined);
       if (!res.ok) {
         setErrorMsg(res.error || "Đăng nhập bằng Face ID / Touch ID thất bại.");
         return;
@@ -191,15 +194,19 @@ function LoginForm() {
           {loading ? "Đang đăng nhập..." : "Đăng nhập"}
         </button>
 
-        {bioEligible ? (
+        {bioEligible || passkeySupported ? (
           <button
             type="button"
             disabled={bioLoading}
             onClick={handleBiometricLogin}
             className="w-full min-h-[48px] inline-flex items-center justify-center gap-2 rounded-full border-2 border-[#10083F] bg-[#FDF2F4] py-3 text-[15px] font-bold text-[#10083F] transition hover:bg-[#F6DDE0] disabled:opacity-60 cursor-pointer"
           >
-            <ScanFace className="h-5 w-5" />
-            {bioLoading ? "Đang xác thực Face ID / Touch ID..." : "Đăng nhập bằng Face ID / Touch ID"}
+            {bioEligible ? <ScanFace className="h-5 w-5" /> : <KeyRound className="h-5 w-5" />}
+            {bioLoading
+              ? "Đang xác thực..."
+              : bioEligible
+                ? "Đăng nhập bằng Face ID / Touch ID"
+                : "Đăng nhập nhanh bằng Passkey"}
           </button>
         ) : null}
       </form>

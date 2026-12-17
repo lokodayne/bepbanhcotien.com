@@ -2,17 +2,20 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Bell, BellRing, Globe, LogOut, MapPin, Palette, ScanFace, Shield, Trash2, User as UserIcon } from "lucide-react";
-import { Button, Input, Select, Skeleton, StatusBadge } from "@/components/ui/primitives";
+import { Bell, BellRing, KeyRound, Lock, LogOut, MapPin, Palette, ScanFace, Shield, Trash2, User as UserIcon } from "lucide-react";
+import { Button, Input, Modal, Select, Skeleton, StatusBadge } from "@/components/ui/primitives";
 import { formatDateVi } from "@/lib/utils";
 import { useApp } from "@/components/providers/AppProviders";
+import { PinKeypad } from "@/components/ux/PinKeypad";
+import { SensitivePrivacyGuard } from "@/components/ux/SensitivePrivacyGuard";
 import {
   getNotificationPermissionState,
   subscribeCurrentDeviceToPush,
   unsubscribeCurrentDeviceFromPush,
 } from "@/lib/pwa-push";
 import {
-  enrollIosPwaBiometric,
+  enrollPasskey,
+  isDevicePasskeySupported,
   isIosPwaBiometricEligible,
 } from "@/lib/pwa-biometric";
 
@@ -40,11 +43,26 @@ export default function AccountSettingsPage() {
   const [pushPerm, setPushPerm] = useState<NotificationPermission | "unsupported">("default");
   const [pushBusy, setPushBusy] = useState(false);
   const [iosBioEligible, setIosBioEligible] = useState(false);
+  const [passkeySupported, setPasskeySupported] = useState(false);
   const [bioBusy, setBioBusy] = useState(false);
+  const [passkeys, setPasskeys] = useState<Array<{ id: string; deviceLabel: string | null; createdAt: string; lastUsedAt: string | null }>>([]);
+  const [pinModalOpen, setPinModalOpen] = useState(false);
+  const [currentPinForChange, setCurrentPinForChange] = useState<string | null>(null);
+
+  const loadPasskeys = () => {
+    fetch("/api/auth/webauthn/credentials", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (d?.credentials) setPasskeys(d.credentials);
+      })
+      .catch(() => {});
+  };
 
   useEffect(() => {
     setPushPerm(getNotificationPermissionState());
     void isIosPwaBiometricEligible().then(setIosBioEligible);
+    void isDevicePasskeySupported().then(setPasskeySupported);
+    loadPasskeys();
   }, []);
 
   const [name, setName] = useState("");
@@ -549,64 +567,132 @@ export default function AccountSettingsPage() {
               <div className="space-y-6">
                 <h2 className="font-serif-heading text-2xl font-bold">Bảo mật &amp; Phiên đăng nhập</h2>
 
-                <div className="rounded-xl border border-[var(--border-subtle)] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                  <div className="flex items-start gap-3">
-                    <ScanFace className="h-5 w-5 text-[#10083F] dark:text-[#F8C9D0] mt-0.5 shrink-0" />
-                    <div>
-                      <div className="text-sm font-bold">Face ID / Touch ID (Chỉ iPhone / iPad PWA)</div>
-                      <div className="text-xs text-[var(--text-muted)] leading-relaxed mt-0.5">
-                        {iosBioEligible
-                          ? "Dùng Face ID / Touch ID để đăng nhập nhanh và xác thực 2 lớp cùng mã PIN 6 số khi đặt bánh."
-                          : "Tính năng này chỉ hoạt động khi mở ứng dụng PWA đã cài đặt trên iPhone hoặc iPad có hỗ trợ Face ID / Touch ID."}
+                <div className="rounded-xl border border-[var(--border-subtle)] p-4 space-y-4">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div className="flex items-start gap-3">
+                      {iosBioEligible ? (
+                        <ScanFace className="h-5 w-5 text-[#10083F] dark:text-[#F8C9D0] mt-0.5 shrink-0" />
+                      ) : (
+                        <KeyRound className="h-5 w-5 text-[#10083F] dark:text-[#F8C9D0] mt-0.5 shrink-0" />
+                      )}
+                      <div>
+                        <div className="text-sm font-bold">
+                          {iosBioEligible
+                            ? "Face ID / Touch ID (iPhone / iPad PWA)"
+                            : "Passkey / Sinh trắc học thiết bị"}
+                        </div>
+                        <div className="text-xs text-[var(--text-muted)] leading-relaxed mt-0.5">
+                          {iosBioEligible
+                            ? "Dùng Face ID / Touch ID để đăng nhập và xác thực 2 lớp cùng mã PIN 6 số khi đặt bánh."
+                            : passkeySupported
+                              ? "Thêm Passkey để đăng nhập một chạm trên thiết bị này. Trên iPhone/iPad PWA sẽ tự bật Face ID / Touch ID."
+                              : "Trình duyệt hiện tại chưa bật Passkey phần cứng."}
+                        </div>
                       </div>
                     </div>
-                  </div>
-                  {iosBioEligible ? (
-                    <div className="flex items-center gap-2 shrink-0">
-                      {user?.hasBiometricPasskey ? (
-                        <StatusBadge label="Đã bật" tone="success" />
-                      ) : null}
+
+                    {passkeySupported ? (
                       <Button
                         size="sm"
-                        variant={user?.hasBiometricPasskey ? "outline" : "primary"}
+                        variant={passkeys.length > 0 ? "outline" : "primary"}
                         loading={bioBusy}
                         onClick={async () => {
                           setBioBusy(true);
                           try {
-                            const res = await enrollIosPwaBiometric();
+                            const res = await enrollPasskey();
                             if (!res.ok) {
-                              toast(res.error || "Không thể bật Face ID / Touch ID.", "error");
+                              toast(res.error || "Không thể thêm Passkey.", "error");
                               return;
                             }
                             await refreshUser();
-                            toast(res.message || "Đã bật Face ID / Touch ID thành công!", "success");
+                            loadPasskeys();
+                            toast(res.message || "Đã thêm Passkey thành công!", "success");
                           } finally {
                             setBioBusy(false);
                           }
                         }}
                       >
-                        {user?.hasBiometricPasskey ? "Thêm thiết bị" : "Bật Face ID / Touch ID"}
+                        {passkeys.length > 0
+                          ? "Thêm Passkey mới"
+                          : iosBioEligible
+                            ? "Bật Face ID / Touch ID"
+                            : "Thêm Passkey"}
                       </Button>
+                    ) : (
+                      <StatusBadge label="Chưa hỗ trợ trên trình duyệt" tone="neutral" />
+                    )}
+                  </div>
+
+                  {passkeys.length > 0 ? (
+                    <div className="space-y-2 border-t border-[var(--border-subtle)] pt-3">
+                      {passkeys.map((pk) => (
+                        <div
+                          key={pk.id}
+                          className="flex items-center justify-between gap-2 rounded-xl bg-[var(--surface-muted)]/60 px-3 py-2 text-xs"
+                        >
+                          <div>
+                            <div className="font-bold text-[var(--text-primary)]">
+                              {pk.deviceLabel || "Passkey thiết bị"}
+                            </div>
+                            <div className="text-[var(--text-muted)]">
+                              Thêm ngày {formatDateVi(pk.createdAt)}
+                              {pk.lastUsedAt ? ` · Dùng gần nhất ${formatDateVi(pk.lastUsedAt)}` : ""}
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              const r = await fetch("/api/auth/webauthn/credentials", {
+                                method: "DELETE",
+                                headers: { "Content-Type": "application/json" },
+                                body: JSON.stringify({ id: pk.id }),
+                              });
+                              if (r.ok) {
+                                toast("Đã xóa Passkey.", "info");
+                                loadPasskeys();
+                                await refreshUser();
+                              }
+                            }}
+                            aria-label="Xóa Passkey này"
+                            className="p-2 text-red-600 hover:bg-red-50 rounded-lg cursor-pointer"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </button>
+                        </div>
+                      ))}
                     </div>
-                  ) : (
-                    <StatusBadge label="Chỉ hỗ trợ iOS PWA" tone="neutral" />
-                  )}
+                  ) : null}
                 </div>
 
-                <div className="rounded-xl border border-[var(--border-subtle)] p-4 flex items-center justify-between">
-                  <div className="flex items-center gap-3">
-                    <Globe className="h-5 w-5 text-[#10083F] dark:text-[#F8C9D0]" />
+                {/* 6-digit Order PIN card */}
+                <div className="rounded-xl border border-[var(--border-subtle)] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="flex items-start gap-3">
+                    <Lock className="h-5 w-5 text-[#10083F] dark:text-[#F8C9D0] mt-0.5 shrink-0" />
                     <div>
-                      <div className="text-sm font-bold">Liên kết Google</div>
-                      <div className="text-xs text-[var(--text-muted)]">
-                        {providers.includes("GOOGLE") ? `Đã kết nối (${email})` : "Chưa liên kết Google"}
+                      <div className="text-sm font-bold">Mã PIN đặt hàng 6 số</div>
+                      <div className="text-xs text-[var(--text-muted)] mt-0.5">
+                        {user?.hasOrderPin
+                          ? "Đã thiết lập mã PIN bảo vệ đơn hàng. Nhập sai quá 5 lần sẽ tự khóa 15 phút."
+                          : "Bạn chưa thiết lập mã PIN 6 số để đặt bánh."}
                       </div>
                     </div>
                   </div>
-                  <StatusBadge
-                    label={providers.includes("GOOGLE") ? "Đã kết nối" : "Chưa kết nối"}
-                    tone={providers.includes("GOOGLE") ? "success" : "neutral"}
-                  />
+                  <div className="flex items-center gap-2 shrink-0">
+                    <StatusBadge
+                      label={user?.hasOrderPin ? "Đã bật" : "Chưa bật"}
+                      tone={user?.hasOrderPin ? "success" : "warn"}
+                    />
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => {
+                        setCurrentPinForChange(null);
+                        setPinModalOpen(true);
+                      }}
+                    >
+                      {user?.hasOrderPin ? "Đổi mã PIN" : "Tạo mã PIN"}
+                    </Button>
+                  </div>
                 </div>
 
                 <div className="space-y-3">
@@ -649,6 +735,57 @@ export default function AccountSettingsPage() {
           </div>
         </section>
       </div>
+
+      <Modal
+        open={pinModalOpen}
+        onClose={() => {
+          setPinModalOpen(false);
+          setCurrentPinForChange(null);
+        }}
+        title={user?.hasOrderPin ? "Đổi mã PIN đặt hàng 6 số" : "Tạo mã PIN đặt hàng 6 số"}
+        centerTitle
+      >
+        <SensitivePrivacyGuard
+          active={pinModalOpen}
+          label="Khu vực nhập mã PIN đang được che đen bảo mật."
+        >
+          {user?.hasOrderPin && !currentPinForChange ? (
+            <PinKeypad
+              mode="verify"
+              title="Nhập mã PIN hiện tại (6 số)"
+              onVerifyPin={async (entered) => {
+                setCurrentPinForChange(entered);
+                return { ok: true };
+              }}
+            />
+          ) : (
+            <PinKeypad
+              mode="setup"
+              title={user?.hasOrderPin ? "Tạo mã PIN 6 số mới" : "Tạo mã PIN 6 số"}
+              onCompleteSetup={async (newPin) => {
+                const res = await fetch("/api/account/pin", {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({
+                    orderPin: newPin,
+                    currentPin: currentPinForChange || undefined,
+                  }),
+                });
+                const d = await res.json();
+                if (!res.ok) {
+                  toast(d.error || "Không thể cập nhật mã PIN.", "error");
+                  setCurrentPinForChange(null);
+                  return;
+                }
+                await refreshUser();
+                setPinModalOpen(false);
+                setCurrentPinForChange(null);
+                toast(d.message || "Đã lưu mã PIN 6 số!", "success");
+              }}
+            />
+          )}
+        </SensitivePrivacyGuard>
+      </Modal>
     </div>
   );
 }

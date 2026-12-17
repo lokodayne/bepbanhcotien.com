@@ -90,6 +90,7 @@ export function VoucherTicketCard({
         <div
           className={`u445-stub ${isShip ? "is-ship" : isFixed ? "is-fixed" : ""}`}
         >
+          {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src="/brand/logo.png"
             alt="Logo Bếp Bánh Cô Tiên"

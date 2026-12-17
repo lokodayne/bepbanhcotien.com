@@ -3,14 +3,13 @@
 import React, { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { FileImage, Search } from "lucide-react";
-import { motion, useReducedMotion } from "motion/react";
 import { ProductCard, ProductCardData } from "@/components/ui/ProductCard";
 import { EmptyState, Input, Modal, Select, Skeleton } from "@/components/ui/primitives";
+import { JellyTabs } from "@/components/ux/JellyTabs";
 
 function MenuContent() {
   const searchParams = useSearchParams();
   const initialCat = searchParams.get("category") || "all";
-  const reduced = useReducedMotion();
 
   const [products, setProducts] = useState<ProductCardData[]>([]);
   const [categories, setCategories] = useState<Array<{ id: string; slug: string; name: string }>>([]);
@@ -63,42 +62,15 @@ function MenuContent() {
       </div>
 
       <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-4">
-        <div className="flex flex-wrap items-center gap-2" role="tablist" aria-label="Nhóm bánh">
-          {[
-            { slug: "all", name: "Tất cả" },
-            ...categories.map((c) => ({ slug: c.slug, name: c.name })),
-          ].map((c) => {
-            const active = category === c.slug;
-            return (
-              <button
-                key={c.slug}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                onClick={() => setCategory(c.slug)}
-                className={`relative min-h-[44px] rounded-full px-4.5 py-2 text-[14.5px] font-bold transition-colors cursor-pointer ${
-                  active
-                    ? "text-white dark:text-[#10083F]"
-                    : "bg-[var(--surface-card)] border border-[var(--border-strong)] text-[var(--text-primary)] hover:bg-[var(--surface-muted)]"
-                }`}
-              >
-                {active ? (
-                  reduced ? (
-                    <span className="absolute inset-0 rounded-full bg-[#10083F] dark:bg-[#F6DDE0]" aria-hidden="true" />
-                  ) : (
-                    <motion.span
-                      layoutId="menu-cat-pill"
-                      transition={{ type: "spring", stiffness: 440, damping: 34 }}
-                      className="absolute inset-0 rounded-full bg-[#10083F] dark:bg-[#F6DDE0]"
-                      aria-hidden="true"
-                    />
-                  )
-                ) : null}
-                <span className="relative z-10">{c.name}</span>
-              </button>
-            );
-          })}
-        </div>
+        <JellyTabs
+          ariaLabel="Nhóm bánh"
+          value={category}
+          onChange={setCategory}
+          options={[
+            { id: "all", label: "Tất cả" },
+            ...categories.map((c) => ({ id: c.slug, label: c.name })),
+          ]}
+        />
 
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
           <div className="relative min-w-[220px]">

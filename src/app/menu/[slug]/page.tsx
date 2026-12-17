@@ -1,11 +1,12 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { Minus, Plus, ShoppingBag } from "lucide-react";
 import { Button, Card, Skeleton, StatusBadge } from "@/components/ui/primitives";
 import { ExpandableBreadcrumb } from "@/components/ux/ExpandableBreadcrumb";
+import { launchFlyToCart } from "@/components/ux/FlyToCart";
 import { formatVnd } from "@/lib/utils";
 import { useApp } from "@/components/providers/AppProviders";
 
@@ -25,7 +26,8 @@ interface ProductDetail {
 
 export default function ProductDetailPage() {
   const params = useParams<{ slug: string }>();
-  const { refreshCart, toast } = useApp();
+  const { bumpCartCount, setCartCountDirect, toast } = useApp();
+  const mainImgRef = useRef<HTMLImageElement | null>(null);
   const [product, setProduct] = useState<ProductDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [qty, setQty] = useState(1);
@@ -40,8 +42,13 @@ export default function ProductDetailPage() {
   }, [params.slug]);
 
   const handleAdd = async () => {
-    if (!product) return;
+    if (!product || adding) return;
     setAdding(true);
+    bumpCartCount(qty);
+    launchFlyToCart(
+      mainImgRef.current,
+      product.images[0]?.thumbUrl || product.images[0]?.url || "/brand/logo.png"
+    );
     try {
       const res = await fetch("/api/cart/items", {
         method: "POST",
@@ -50,11 +57,17 @@ export default function ProductDetailPage() {
       });
       const data = await res.json();
       if (!res.ok) {
+        bumpCartCount(-qty);
         toast(data.error || "Không thể thêm vào giỏ hàng.", "error");
         return;
       }
-      await refreshCart();
+      if (typeof data.itemCount === "number") {
+        setCartCountDirect(data.itemCount);
+      }
       toast(`Đã thêm ${qty} × "${product.name}" vào giỏ hàng`, "success");
+    } catch {
+      bumpCartCount(-qty);
+      toast("Mất kết nối. Vui lòng thử lại.", "error");
     } finally {
       setAdding(false);
     }
@@ -98,6 +111,7 @@ export default function ProductDetailPage() {
             {activeImage ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img
+                ref={mainImgRef}
                 src={activeImage.url}
                 alt={activeImage.altText}
                 className="h-full w-full object-cover"

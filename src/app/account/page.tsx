@@ -16,6 +16,7 @@ import {
   User as UserIcon,
 } from "lucide-react";
 import { EmptyState, Skeleton, StatusBadge } from "@/components/ui/primitives";
+import { VoucherTicketCard, type VoucherTicketData } from "@/components/ux/VoucherTicketCard";
 import { formatDateVi, formatVnd } from "@/lib/utils";
 import { useApp } from "@/components/providers/AppProviders";
 
@@ -45,12 +46,7 @@ interface ProfilePayload {
     createdAt: string;
     items: Array<{ id: string; productNameSnapshot: string; quantity: number }>;
   }>;
-  vouchers: Array<{
-    id: string;
-    code: string;
-    title: string;
-    expiresAt: string;
-  }>;
+  vouchers: VoucherTicketData[];
   recentActivity: Array<{
     id: string;
     title: string;
@@ -335,16 +331,14 @@ export default function AccountProfilePage() {
                   Hiện chưa có voucher khả dụng.
                 </p>
               ) : (
-                vouchers.slice(0, 5).map((v) => (
-                  <div key={v.id} className="rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-muted)]/50 p-3">
-                    <div className="font-mono text-xs font-bold text-[#10083F] dark:text-[#F8C9D0]">
-                      {v.code}
-                    </div>
-                    <div className="text-xs font-semibold mt-0.5">{v.title}</div>
-                    <div className="text-[11px] text-[var(--text-muted)] mt-1">
-                      HSD: {formatDateVi(v.expiresAt)}
-                    </div>
-                  </div>
+                vouchers.slice(0, 4).map((v) => (
+                  <VoucherTicketCard
+                    key={v.id}
+                    voucher={{ ...v, ownerName: profile.name }}
+                    onSelect={() => {
+                      navigator.clipboard?.writeText(v.code).catch(() => {});
+                    }}
+                  />
                 ))
               )
             ) : recentActivity.length === 0 ? (

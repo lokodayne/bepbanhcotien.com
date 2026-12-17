@@ -25,7 +25,7 @@ export function SiteHeader() {
   const pathname = usePathname();
   const router = useRouter();
   const reduced = useReducedMotion();
-  const { user, cartCount, refreshUser, refreshCart, toast } = useApp();
+  const { user, cartCount, openCartDrawer, refreshUser, refreshCart, toast } = useApp();
   const [mobileOpen, setMobileOpen] = useState(false);
 
   const handleLogout = async () => {
@@ -86,11 +86,12 @@ export function SiteHeader() {
         </nav>
 
         <div className="flex items-center gap-2 shrink-0">
-          <Link
-            href="/cart"
+          <button
+            type="button"
+            onClick={openCartDrawer}
             data-cart-target="true"
             aria-label="Mở giỏ hàng"
-            className="relative inline-flex h-11 items-center gap-2 whitespace-nowrap rounded-full border border-[var(--border-strong)] bg-[var(--surface-card)] px-4 text-[14.5px] font-bold text-[var(--text-primary)] hover:bg-[var(--surface-muted)] active:scale-[0.98] transition-[transform,background-color] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#10083F]"
+            className="relative inline-flex h-11 items-center gap-2 whitespace-nowrap rounded-full border border-[var(--border-strong)] bg-[var(--surface-card)] px-4 text-[14.5px] font-bold text-[var(--text-primary)] hover:bg-[var(--surface-muted)] active:scale-[0.98] transition-[transform,background-color] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#10083F]"
           >
             <ShoppingBag className="h-[18px] w-[18px]" />
             <span className="hidden sm:inline">Giỏ hàng</span>
@@ -102,7 +103,7 @@ export function SiteHeader() {
                 {cartCount}
               </span>
             ) : null}
-          </Link>
+          </button>
 
           {user ? (
             <>

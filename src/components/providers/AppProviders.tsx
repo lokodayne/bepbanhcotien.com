@@ -2,10 +2,12 @@
 
 import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
+import { AlertCircle, CheckCircle2, Info, X } from "lucide-react";
 import { vi } from "@/lib/i18n/vi";
 import { en } from "@/lib/i18n/en";
 import { PwaNotificationGate } from "@/components/pwa/PwaNotificationGate";
 import { MobilePwaGate } from "@/components/pwa/MobilePwaGate";
+import { CartDrawer } from "@/components/layout/CartDrawer";
 import {
   getNotificationPermissionState,
   markInstalledPwaSession,
@@ -55,6 +57,9 @@ interface AppContextValue {
   setAppearance: (a: "light" | "dark" | "system") => void;
   logoUrl: string | null;
   toast: (message: string, type?: "success" | "error" | "info") => void;
+  cartDrawerOpen: boolean;
+  openCartDrawer: () => void;
+  closeCartDrawer: () => void;
   canInstallPwa: boolean;
   triggerInstallPwa: () => Promise<boolean>;
 }
@@ -69,6 +74,7 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
   const [appearance, setAppearanceState] = useState<"light" | "dark" | "system">("light");
   const [logoUrl, setLogoUrl] = useState<string | null>("/brand/logo.png");
   const [toasts, setToasts] = useState<ToastItem[]>([]);
+  const [cartDrawerOpen, setCartDrawerOpen] = useState(false);
   const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
 
   const toast = useCallback((message: string, type: "success" | "error" | "info" = "info") => {
@@ -305,6 +311,9 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
         setAppearance: setAppearanceState,
         logoUrl,
         toast,
+        cartDrawerOpen,
+        openCartDrawer: () => setCartDrawerOpen(true),
+        closeCartDrawer: () => setCartDrawerOpen(false),
         canInstallPwa: Boolean(installPrompt),
         triggerInstallPwa,
       }}
@@ -321,27 +330,43 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
         isAuthenticated={Boolean(user)}
         onEnabled={() => toast("Đã bật thông báo thành công.", "success")}
       />
+      <CartDrawer open={cartDrawerOpen} onClose={() => setCartDrawerOpen(false)} />
       <div
         aria-live="polite"
-        className="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"
+        className="fixed bottom-20 lg:bottom-5 right-4 z-[80] flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"
       >
         <AnimatePresence initial={false}>
           {toasts.map((item) => (
             <motion.div
               key={item.id}
-              initial={{ opacity: 0, y: 12, scale: 0.97 }}
+              initial={{ opacity: 0, y: 12, scale: 0.96 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: 6, scale: 0.98 }}
-              transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
-              className={`pointer-events-auto rounded-2xl px-4 py-3 text-[14.5px] font-semibold shadow-lg border ${
+              exit={{ opacity: 0, y: 6, scale: 0.97 }}
+              transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
+              className={`pointer-events-auto flex items-center gap-2.5 rounded-2xl px-4 py-3 text-[14px] font-semibold shadow-lg border backdrop-blur-md ${
                 item.type === "error"
-                  ? "bg-red-50 text-red-900 border-red-200 dark:bg-red-950 dark:text-red-100 dark:border-red-800"
+                  ? "bg-red-50/95 text-red-900 border-red-200 dark:bg-red-950/95 dark:text-red-100 dark:border-red-800"
                   : item.type === "success"
-                  ? "bg-[#EEF2DA] text-[#353D10] border-[#A2AD55]/40 dark:bg-[#232A12] dark:text-[#E5EEB5]"
-                  : "bg-[var(--surface-card)] text-[var(--text-primary)] border-[var(--border-subtle)]"
+                  ? "bg-[#EEF2DA]/95 text-[#353D10] border-[#A2AD55]/50 dark:bg-[#232A12]/95 dark:text-[#E5EEB5]"
+                  : "bg-[var(--surface-card)]/95 text-[var(--text-primary)] border-[var(--border-subtle)]"
               }`}
             >
-              {item.message}
+              {item.type === "error" ? (
+                <AlertCircle className="h-4 w-4 shrink-0 text-red-600" />
+              ) : item.type === "success" ? (
+                <CheckCircle2 className="h-4 w-4 shrink-0 text-[#119C72]" />
+              ) : (
+                <Info className="h-4 w-4 shrink-0 text-[#10083F] dark:text-[#F8C9D0]" />
+              )}
+              <span className="flex-1 leading-snug">{item.message}</span>
+              <button
+                type="button"
+                aria-label="Đóng thông báo"
+                onClick={() => setToasts((prev) => prev.filter((x) => x.id !== item.id))}
+                className="opacity-55 hover:opacity-100 cursor-pointer"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
             </motion.div>
           ))}
         </AnimatePresence>

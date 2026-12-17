@@ -65,9 +65,10 @@ export function PinKeypad({
 
   // Shuffle once on client mount to avoid SSR hydration mismatch
   useEffect(() => {
+    const timers = timersRef.current;
     setDigits(shuffleDigits());
     return () => {
-      timersRef.current.forEach((t) => window.clearTimeout(t));
+      timers.forEach((t) => window.clearTimeout(t));
     };
   }, []);
 
