@@ -1,5 +1,7 @@
 "use client";
 
+import "@/components/ux/motion60.css";
+
 import React, { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { FileImage, Search } from "lucide-react";
@@ -94,7 +96,7 @@ function MenuContent() {
       {loading ? (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
           {Array.from({ length: 8 }).map((_, i) => (
-            <Skeleton key={i} className="h-80 w-full" />
+            <Skeleton key={i} className="m60-shimmer h-80 w-full" />
           ))}
         </div>
       ) : products.length === 0 ? (
@@ -118,7 +120,7 @@ function MenuContent() {
       ) : (
         <div
           key={`${category}-${sort}`}
-          className="animate-fade-up grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5"
+          className="m60-stagger grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5"
         >
           {products.map((p) => (
             <ProductCard key={p.id} product={p} />

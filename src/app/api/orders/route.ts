@@ -5,6 +5,7 @@ import { assertCsrf, handleApiError, jsonError, jsonOk } from "@/lib/api-utils";
 import { requireVerifiedCustomerOrStaff } from "@/lib/security/rbac";
 import { generateOrderCode } from "@/lib/utils";
 import { calculateOrderPricing } from "@/lib/business/pricing";
+import { calculateAllInCoinDiscount } from "@/lib/business/tiencoins";
 import { isValidDeliverySelection } from "@/lib/business/delivery-window";
 import { generateVietQr, getVietQrBankConfig } from "@/lib/payments/vietqr";
 import { dispatchNotification, dispatchStaffNotification } from "@/lib/notifications";
@@ -26,6 +27,7 @@ const CreateOrderSchema = z.object({
   requestedDeliveryDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   requestedDeliverySlot: z.string().min(3).max(40),
   voucherCode: z.string().trim().toUpperCase().optional(),
+  useCoins: z.boolean().optional().default(false),
   orderPin: z
     .string()
     .regex(/^\d{6}$/, "Mã PIN đặt hàng phải gồm đúng 6 chữ số.")
@@ -299,6 +301,33 @@ export async function POST(req: NextRequest) {
       return jsonError("Đơn hàng chưa đạt giá trị tối thiểu cho voucher.", 400, "VOUCHER_MIN_ORDER");
     }
 
+    // Active Shopping Events + All-in TiênCoins (1 coin = 1đ)
+    const [activeEvents, rewardAccount] = await Promise.all([
+      prisma.shoppingEvent.findMany({
+        where: { isActive: true, minOrderVnd: { lte: pricing.subtotalVnd } },
+        orderBy: { sortOrder: "asc" },
+      }),
+      parsed.useCoins
+        ? prisma.rewardAccount.findUnique({ where: { userId: session.userId } })
+        : Promise.resolve(null),
+    ]);
+
+    const bestEventDiscountPct = activeEvents.reduce(
+      (max, ev) => (ev.discountPercent > max ? ev.discountPercent : max),
+      0
+    );
+    const eventDiscountVnd =
+      bestEventDiscountPct > 0
+        ? Math.min(pricing.subtotalVnd, Math.floor((pricing.subtotalVnd * bestEventDiscountPct) / 100))
+        : 0;
+    const totalAfterEvent = Math.max(0, pricing.totalVnd - eventDiscountVnd);
+
+    const coinsToUse =
+      parsed.useCoins && rewardAccount
+        ? calculateAllInCoinDiscount(rewardAccount.balancePoints, totalAfterEvent)
+        : 0;
+    const finalTotalVnd = Math.max(0, totalAfterEvent - coinsToUse);
+
     const orderCode = generateOrderCode();
     const transferContent = orderCode.replace(/[^A-Z0-9]/g, "");
     const bankCfg = getVietQrBankConfig();
@@ -306,13 +335,32 @@ export async function POST(req: NextRequest) {
       bankBin: bankCfg.bankBin,
       accountNumber: bankCfg.bankAccountNumber,
       accountName: bankCfg.bankAccountName,
-      amountVnd: pricing.totalVnd,
+      amountVnd: finalTotalVnd,
       transferContent,
       renderImage: false,
     });
     const qrPayload = qrResult.qrPayload;
 
     const createdOrder = await prisma.$transaction(async (tx) => {
+      // Atomic TiênCoins deduction if enabled
+      if (coinsToUse > 0 && rewardAccount) {
+        const dec = await tx.rewardAccount.updateMany({
+          where: { id: rewardAccount.id, balancePoints: { gte: coinsToUse } },
+          data: { balancePoints: { decrement: coinsToUse } },
+        });
+        if (dec.count === 0) {
+          throw new Error("INSUFFICIENT_COINS");
+        }
+        await tx.rewardTransaction.create({
+          data: {
+            rewardAccountId: rewardAccount.id,
+            deltaPoints: -coinsToUse,
+            reason: `Dùng ${coinsToUse.toLocaleString("vi-VN")} TiênCoins giảm giá đơn ${orderCode}`,
+            createdByUserId: session.userId,
+          },
+        });
+      }
+
       // Atomic stock decrement
       for (const ci of cart.items) {
         if (ci.product.inventory?.trackInventory) {
@@ -341,11 +389,13 @@ export async function POST(req: NextRequest) {
           requestedDeliveryDate: new Date(`${parsed.requestedDeliveryDate}T00:00:00+07:00`),
           requestedDeliverySlot: parsed.requestedDeliverySlot,
           subtotalVnd: pricing.subtotalVnd,
-          voucherDiscountVnd: pricing.voucherDiscountVnd,
+          voucherDiscountVnd: pricing.voucherDiscountVnd + eventDiscountVnd,
+          coinsUsed: coinsToUse,
+          coinDiscountVnd: coinsToUse,
           shippingFeeVnd: pricing.shippingFeeVnd,
           surchargeVnd: pricing.surchargeVnd,
           vatVnd: pricing.vatVnd,
-          totalVnd: pricing.totalVnd,
+          totalVnd: finalTotalVnd,
           voucherCodeSnapshot: voucherRecord?.code || null,
           items: {
             create: cart.items.map((ci) => ({
@@ -370,7 +420,7 @@ export async function POST(req: NextRequest) {
             create: {
               method: "VIETQR",
               status: "UNPAID",
-              amountVnd: pricing.totalVnd,
+              amountVnd: finalTotalVnd,
               bankBin: bankCfg.bankBin,
               bankAccountNumber: bankCfg.bankAccountNumber,
               bankAccountName: bankCfg.bankAccountName,
@@ -426,6 +476,9 @@ export async function POST(req: NextRequest) {
 
     return jsonOk({ order: createdOrder }, 201);
   } catch (err) {
+    if (err instanceof Error && err.message === "INSUFFICIENT_COINS") {
+      return jsonError("Số dư TiênCoins đã thay đổi. Vui lòng thử lại.", 409, "INSUFFICIENT_COINS");
+    }
     if (err instanceof Error && err.message.startsWith("INSUFFICIENT_STOCK:")) {
       return jsonError(`Sản phẩm "${err.message.split(":")[1]}" vừa hết hàng.`, 409, "INSUFFICIENT_STOCK");
     }

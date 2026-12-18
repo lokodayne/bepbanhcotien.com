@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { useParams, useRouter } from "next/navigation";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
 import {
   AlertTriangle,
   Check,
@@ -13,6 +13,8 @@ import {
 } from "lucide-react";
 import { ExpandableBreadcrumb } from "@/components/ux/ExpandableBreadcrumb";
 import { SlideToConfirm } from "@/components/ux/SlideToConfirm";
+import { SuccessSeal } from "@/components/ux/SuccessSeal";
+import "@/components/ux/motion60.css";
 import {
   Button,
   Card,
@@ -44,6 +46,8 @@ interface OrderDetailData {
   estimatedDeliverySlot: string | null;
   subtotalVnd: number;
   voucherDiscountVnd: number;
+  coinsUsed?: number;
+  coinDiscountVnd?: number;
   shippingFeeVnd: number;
   surchargeVnd: number;
   vatVnd: number;
@@ -102,6 +106,8 @@ const PROGRESS_STEPS = [
 export default function OrderDetailPage() {
   const params = useParams<{ orderCode: string }>();
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const justPlaced = searchParams.get("placed") === "1";
   const { user, authLoading, t, refreshCart, toast } = useApp();
 
   const [order, setOrder] = useState<OrderDetailData | null>(null);
@@ -291,6 +297,24 @@ export default function OrderDetailPage() {
 
   return (
     <div className="mx-auto max-w-[1140px] px-4 sm:px-6 py-10 pb-20">
+      {justPlaced ? (
+        <div className="no-print mb-6 flex items-center gap-4 rounded-[22px] border border-[#A2AD55] bg-[#EEF2DA] px-5 py-4 dark:bg-[#232A18]">
+          <SuccessSeal size={58} tone="mint" />
+          <div className="m60-arrive min-w-0">
+            <p className="font-serif-heading text-xl font-bold text-[#353D10] dark:text-[#E5EEB5]">
+              Đặt bánh thành công!
+            </p>
+            <p className="text-sm text-[#4D571B] dark:text-[#D9E496]">
+              Bếp đã nhận đơn <strong>{order.orderCode}</strong>
+              {(order.coinDiscountVnd || 0) > 0
+                ? ` · đã dùng ${(order.coinsUsed || 0).toLocaleString("vi-VN")} TiênCoins giảm ${formatVnd(order.coinDiscountVnd || 0)}`
+                : ""}
+              . Quét mã VietQR bên dưới để thanh toán nhé.
+            </p>
+          </div>
+        </div>
+      ) : null}
+
       {/* Thistlewick Topbar + #415 Expandable Breadcrumb */}
       <div className="flex items-start justify-between gap-4 no-print">
         <ExpandableBreadcrumb
@@ -521,8 +545,14 @@ export default function OrderDetailPage() {
                 </tr>
                 {order.voucherDiscountVnd > 0 ? (
                   <tr>
-                    <td className="py-1 text-[#4D571B]">Voucher ({order.voucherCodeSnapshot})</td>
+                    <td className="py-1 text-[#4D571B]">Voucher ({order.voucherCodeSnapshot || "Ưu đãi"})</td>
                     <td className="py-1 text-right text-[#4D571B]">−{formatVnd(order.voucherDiscountVnd)}</td>
+                  </tr>
+                ) : null}
+                {(order.coinDiscountVnd || 0) > 0 ? (
+                  <tr>
+                    <td className="py-1 text-[#D97706] font-semibold">TiênCoins ({(order.coinsUsed || 0).toLocaleString("vi-VN")} xu)</td>
+                    <td className="py-1 text-right text-[#D97706] font-semibold">−{formatVnd(order.coinDiscountVnd || 0)}</td>
                   </tr>
                 ) : null}
                 <tr>

@@ -1,0 +1,513 @@
+/* ==========================================================================
+   motion60 — Hệ chuyển động 60fps cho Bếp Bánh Cô Tiên
+   Port từ các pattern của 60fps.design (SwiftUI) sang CSS/GPU-only:
+   · Success Seal Check Shine  → .m60-seal / .m60-check / .m60-shine / .m60-ring
+   · Copy Link Toast Bounce    → .m60-toast-hop / .m60-toast-morph
+   · Spring Physics / Bounce   → .m60-press, --m60-spring
+   · Stagger / Shimmer / Ticker / Streak / Particles
+   Chỉ animate transform + opacity (không reflow). Tôn trọng prefers-reduced-motion.
+   ========================================================================== */
+
+:root {
+  /* Đường cong mượt chuẩn của 60fps.design: smoothstep p*p*(3-2p) ≈ bezier dưới */
+  --m60-smooth: cubic-bezier(0.45, 0, 0.55, 1);
+  /* Spring có rebound nhẹ (mô phỏng 1 - e^-11t·cos(7t)) */
+  --m60-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  /* Ease-out mạnh cho morph chiều rộng (1-(1-p)^3) */
+  --m60-out-cubic: cubic-bezier(0.215, 0.61, 0.355, 1);
+  --m60-out-quad: cubic-bezier(0.25, 0.46, 0.45, 0.94);
+
+  /* Nhịp thời lượng lấy từ snippet gốc */
+  --m60-dur-hop-up: 200ms;
+  --m60-dur-hop-down: 230ms;
+  --m60-dur-morph: 170ms;
+  --m60-dur-draw: 300ms;
+  --m60-dur-shine: 350ms;
+  --m60-dur-arrive: 417ms;
+}
+
+/* --------------------------------------------------------------------------
+   1. SUCCESS SEAL — con dấu bung theo lò xo tắt dần + tick vẽ nét + vệt sáng
+   Dùng cho: điểm danh thành công, đặt hàng thành công, xác thực PIN đúng.
+   -------------------------------------------------------------------------- */
+.m60-seal {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  will-change: transform;
+  transform-origin: 50% 50%;
+  animation:
+    m60-seal-pop 440ms var(--m60-spring) both,
+    m60-seal-settle 160ms var(--m60-smooth) 440ms both;
+}
+
+@keyframes m60-seal-pop {
+  0% {
+    transform: scale(0.1) rotate(-8deg);
+  }
+  62% {
+    transform: scale(1.06) rotate(-3deg);
+  }
+  82% {
+    transform: scale(0.98) rotate(-1deg);
+  }
+  100% {
+    transform: scale(1) rotate(-8deg);
+  }
+}
+
+@keyframes m60-seal-settle {
+  from {
+    transform: scale(1) rotate(-8deg);
+  }
+  to {
+    transform: scale(1) rotate(0deg);
+  }
+}
+
+/* Tick vẽ nét: trim(from:0,to:check) → stroke-dashoffset, bắt đầu t = 1.083s */
+.m60-check {
+  stroke-dasharray: 41;
+  stroke-dashoffset: 41;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  animation: m60-draw 260ms var(--m60-out-quad) 540ms forwards;
+}
+
+@keyframes m60-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+/* Vệt sáng quét chéo 31°, chạy -65 → +65 trong 350ms từ t = 1.45s */
+.m60-shine {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+.m60-shine::after {
+  content: "";
+  position: absolute;
+  top: -40%;
+  left: 50%;
+  width: 18px;
+  height: 180%;
+  background: rgba(255, 255, 255, 0.57);
+  filter: blur(1px);
+  transform: translate3d(-65px, 0, 0) rotate(31deg);
+  opacity: 0;
+  animation: m60-shine-sweep 300ms var(--m60-smooth) 760ms both;
+}
+
+@keyframes m60-shine-sweep {
+  0% {
+    transform: translate3d(-65px, 0, 0) rotate(31deg);
+    opacity: 0;
+  }
+  18% {
+    opacity: 1;
+  }
+  82% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate3d(65px, 0, 0) rotate(31deg);
+    opacity: 0;
+  }
+}
+
+/* Vòng sóng lan quanh con dấu (~15pt/s, opacity rất nhẹ) */
+.m60-ring {
+  position: absolute;
+  inset: 0;
+  border-radius: 999px;
+  border: 1.5px solid currentColor;
+  opacity: 0;
+  pointer-events: none;
+  animation: m60-ring-out 1800ms var(--m60-out-quad) infinite;
+}
+
+.m60-ring:nth-of-type(2) {
+  animation-delay: 600ms;
+}
+
+.m60-ring:nth-of-type(3) {
+  animation-delay: 1200ms;
+}
+
+@keyframes m60-ring-out {
+  0% {
+    transform: scale(1);
+    opacity: 0.105;
+  }
+  70% {
+    opacity: 0.042;
+  }
+  100% {
+    transform: scale(2.3);
+    opacity: 0;
+  }
+}
+
+/* Dòng chữ "hạ cánh": trôi lên 15px + hiện dần, t = 1.783s */
+.m60-arrive {
+  animation: m60-arrive-up 380ms var(--m60-smooth) 560ms both;
+}
+
+@keyframes m60-arrive-up {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 15px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+/* --------------------------------------------------------------------------
+   2. TOAST BOUNCE — chấm nảy lên 60px rồi rơi, sau đó nở ngang thành thẻ
+   Dùng cho: toast thành công, thông báo nhận xu.
+   -------------------------------------------------------------------------- */
+.m60-toast-hop {
+  animation:
+    m60-hop-up var(--m60-dur-hop-up) var(--m60-out-quad) both,
+    m60-hop-down var(--m60-dur-hop-down) cubic-bezier(0.55, 0.085, 0.68, 0.53) var(--m60-dur-hop-up) both;
+}
+
+@keyframes m60-hop-up {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    transform: translate3d(0, -60px, 0);
+  }
+}
+
+@keyframes m60-hop-down {
+  from {
+    transform: translate3d(0, -60px, 0);
+  }
+  to {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+/* Nở ngang 42 → 360 trong 170ms (ease-out cubic), cao 42 → 64 */
+.m60-toast-morph {
+  transform-origin: center;
+  animation: m60-morph var(--m60-dur-morph) var(--m60-out-cubic) 430ms both;
+}
+
+@keyframes m60-morph {
+  from {
+    transform: scale3d(0.12, 0.66, 1);
+    opacity: 0.4;
+  }
+  to {
+    transform: scale3d(1, 1, 1);
+    opacity: 1;
+  }
+}
+
+/* Nội dung toast hiện sau khi khung đã nở (70ms từ t=0.53s) */
+.m60-toast-text {
+  animation: m60-fade-in 70ms linear 530ms both;
+}
+
+@keyframes m60-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   3. PRESS — phản hồi chạm kiểu lò xo (dialer / nút / thẻ)
+   -------------------------------------------------------------------------- */
+.m60-press {
+  transition: transform 280ms var(--m60-spring);
+  will-change: transform;
+}
+
+.m60-press:active:not(:disabled) {
+  transform: scale(0.91);
+  transition-duration: 60ms;
+}
+
+.m60-press-sm {
+  transition: transform 240ms var(--m60-spring);
+}
+
+.m60-press-sm:active:not(:disabled) {
+  transform: scale(0.96);
+  transition-duration: 60ms;
+}
+
+/* --------------------------------------------------------------------------
+   4. STAGGER — danh sách vào sân lần lượt (thẻ sản phẩm, lịch sử, ô điểm danh)
+   Đặt .m60-stagger lên container; mỗi con nhận độ trễ tăng dần.
+   -------------------------------------------------------------------------- */
+.m60-stagger > * {
+  animation: m60-rise 380ms var(--m60-smooth) both;
+}
+
+.m60-stagger > *:nth-child(1) { animation-delay: 0ms; }
+.m60-stagger > *:nth-child(2) { animation-delay: 45ms; }
+.m60-stagger > *:nth-child(3) { animation-delay: 90ms; }
+.m60-stagger > *:nth-child(4) { animation-delay: 135ms; }
+.m60-stagger > *:nth-child(5) { animation-delay: 180ms; }
+.m60-stagger > *:nth-child(6) { animation-delay: 225ms; }
+.m60-stagger > *:nth-child(7) { animation-delay: 270ms; }
+.m60-stagger > *:nth-child(8) { animation-delay: 315ms; }
+.m60-stagger > *:nth-child(9) { animation-delay: 360ms; }
+.m60-stagger > *:nth-child(n + 10) { animation-delay: 400ms; }
+
+@keyframes m60-rise {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+/* --------------------------------------------------------------------------
+   5. SHIMMER — skeleton quét sáng thay vì nhấp nháy opacity
+   -------------------------------------------------------------------------- */
+.m60-shimmer {
+  position: relative;
+  overflow: hidden;
+}
+
+.m60-shimmer::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: translate3d(-100%, 0, 0);
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.45) 50%,
+    transparent 100%
+  );
+  animation: m60-shimmer-sweep 1400ms var(--m60-smooth) infinite;
+}
+
+.dark .m60-shimmer::after {
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.09) 50%,
+    transparent 100%
+  );
+}
+
+@keyframes m60-shimmer-sweep {
+  to {
+    transform: translate3d(100%, 0, 0);
+  }
+}
+
+/* --------------------------------------------------------------------------
+   6. STREAK / COIN — ô điểm danh bật sáng, xu nảy, số đếm
+   -------------------------------------------------------------------------- */
+.m60-streak-today {
+  animation: m60-breathe 2400ms var(--m60-smooth) infinite;
+}
+
+@keyframes m60-breathe {
+  0%,
+  100% {
+    transform: scale(1);
+    box-shadow: 0 0 0 0 rgba(16, 8, 63, 0.18);
+  }
+  50% {
+    transform: scale(1.02);
+    box-shadow: 0 0 0 7px rgba(16, 8, 63, 0);
+  }
+}
+
+.m60-coin-pop {
+  animation: m60-coin 620ms var(--m60-spring) both;
+}
+
+@keyframes m60-coin {
+  0% {
+    transform: scale(0.4) rotate(-22deg);
+    opacity: 0;
+  }
+  55% {
+    transform: scale(1.16) rotate(6deg);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1) rotate(0deg);
+    opacity: 1;
+  }
+}
+
+.m60-tick {
+  display: inline-block;
+  font-variant-numeric: tabular-nums;
+  animation: m60-tick-in 260ms var(--m60-spring) both;
+}
+
+@keyframes m60-tick-in {
+  from {
+    transform: translate3d(0, 0.35em, 0);
+    opacity: 0.2;
+  }
+  to {
+    transform: translate3d(0, 0, 0);
+    opacity: 1;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   7. GIFT BOX — hộp quà lắc rồi bung (Ngày 7)
+   -------------------------------------------------------------------------- */
+.m60-gift-shake {
+  animation: m60-wiggle 560ms var(--m60-smooth) 2 both;
+  transform-origin: 50% 85%;
+}
+
+@keyframes m60-wiggle {
+  0%,
+  100% {
+    transform: rotate(0deg) scale(1);
+  }
+  20% {
+    transform: rotate(-9deg) scale(1.03);
+  }
+  45% {
+    transform: rotate(8deg) scale(1.05);
+  }
+  70% {
+    transform: rotate(-5deg) scale(1.02);
+  }
+}
+
+.m60-gift-burst {
+  animation: m60-burst 520ms var(--m60-spring) both;
+}
+
+@keyframes m60-burst {
+  0% {
+    transform: scale(1);
+  }
+  35% {
+    transform: scale(1.28);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+/* Hạt xu bắn ra — toạ độ do inline style --m60-x / --m60-y quyết định */
+.m60-particle {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 9px;
+  height: 9px;
+  border-radius: 999px;
+  pointer-events: none;
+  opacity: 0;
+  animation: m60-particle-fly 900ms var(--m60-out-quad) both;
+  animation-delay: var(--m60-delay, 0ms);
+}
+
+@keyframes m60-particle-fly {
+  0% {
+    transform: translate3d(-50%, -50%, 0) scale(0.3);
+    opacity: 0;
+  }
+  22% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate3d(calc(-50% + var(--m60-x, 0px)), calc(-50% + var(--m60-y, 0px)), 0) scale(0.55);
+    opacity: 0;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   8. REVEAL khi cuộn tới (dùng với IntersectionObserver → .is-in)
+   -------------------------------------------------------------------------- */
+.m60-reveal {
+  opacity: 0;
+  transform: translate3d(0, 14px, 0);
+  transition:
+    opacity 460ms var(--m60-smooth),
+    transform 460ms var(--m60-smooth);
+  will-change: opacity, transform;
+}
+
+.m60-reveal.is-in {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+}
+
+/* --------------------------------------------------------------------------
+   9. Giảm chuyển động — luôn giữ nội dung hiển thị đầy đủ
+   -------------------------------------------------------------------------- */
+@media (prefers-reduced-motion: reduce) {
+  .m60-seal,
+  .m60-check,
+  .m60-shine::after,
+  .m60-ring,
+  .m60-arrive,
+  .m60-toast-hop,
+  .m60-toast-morph,
+  .m60-toast-text,
+  .m60-stagger > *,
+  .m60-shimmer::after,
+  .m60-streak-today,
+  .m60-coin-pop,
+  .m60-tick,
+  .m60-gift-shake,
+  .m60-gift-burst,
+  .m60-particle {
+    animation: none !important;
+  }
+
+  .m60-check {
+    stroke-dashoffset: 0;
+  }
+
+  .m60-seal,
+  .m60-arrive,
+  .m60-stagger > *,
+  .m60-toast-morph,
+  .m60-coin-pop,
+  .m60-tick {
+    opacity: 1;
+    transform: none;
+  }
+
+  .m60-ring,
+  .m60-particle,
+  .m60-shine::after {
+    opacity: 0;
+  }
+
+  .m60-press:active:not(:disabled),
+  .m60-press-sm:active:not(:disabled) {
+    transform: none;
+  }
+
+  .m60-reveal {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+}

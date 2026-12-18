@@ -4,21 +4,17 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import "./u480.css";
 
-function shuffleDigits(prev?: number[]): number[] {
-  const arr = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
-  for (let i = arr.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    const tmp = arr[i];
-    arr[i] = arr[j];
-    arr[j] = tmp;
-  }
-  if (prev && arr.every((n, i) => n === prev[i])) {
-    const tmp = arr[0];
-    arr[0] = arr[1];
-    arr[1] = tmp;
-  }
-  return arr;
-}
+const DIALER_KEYS = [
+  { digit: "1", letters: "" },
+  { digit: "2", letters: "ABC" },
+  { digit: "3", letters: "DEF" },
+  { digit: "4", letters: "GHI" },
+  { digit: "5", letters: "JKL" },
+  { digit: "6", letters: "MNO" },
+  { digit: "7", letters: "PQRS" },
+  { digit: "8", letters: "TUV" },
+  { digit: "9", letters: "WXYZ" },
+] as const;
 
 export type PinVerifyResult = {
   ok: boolean;
@@ -47,13 +43,11 @@ export function PinKeypad({
   onVerifyPin,
   disabled = false,
 }: PinKeypadProps) {
-  const [digits, setDigits] = useState<number[]>(() => [1, 2, 3, 4, 5, 6, 7, 8, 9, 0]);
   const [val, setVal] = useState("");
   const [setupFirstPin, setSetupFirstPin] = useState<string | null>(null);
   const [status, setStatus] = useState<"idle" | "busy" | "err" | "ok">("idle");
   const [message, setMessage] = useState<string>("");
   const [liveText, setLiveText] = useState<string>("");
-  const [isShuffling, setIsShuffling] = useState(false);
   const [lockedUntil, setLockedUntil] = useState<string | null>(initialLockedUntil);
   const [pressedKey, setPressedKey] = useState<string | null>(null);
 
@@ -63,41 +57,23 @@ export function PinKeypad({
     setLockedUntil(initialLockedUntil);
   }, [initialLockedUntil]);
 
-  // Shuffle once on client mount to avoid SSR hydration mismatch
   useEffect(() => {
     const timers = timersRef.current;
-    setDigits(shuffleDigits());
     return () => {
       timers.forEach((t) => window.clearTimeout(t));
     };
   }, []);
 
   const isLocked = Boolean(lockedUntil && new Date(lockedUntil).getTime() > Date.now());
-  const remainMins = isLocked && lockedUntil
-    ? Math.max(1, Math.ceil((new Date(lockedUntil).getTime() - Date.now()) / 60000))
-    : 0;
+  const remainMins =
+    isLocked && lockedUntil
+      ? Math.max(1, Math.ceil((new Date(lockedUntil).getTime() - Date.now()) / 60000))
+      : 0;
 
   const schedule = (fn: () => void, ms: number) => {
     const id = window.setTimeout(fn, ms);
     timersRef.current.push(id);
   };
-
-  const doShuffle = useCallback((announce = false) => {
-    const reduced =
-      typeof window !== "undefined" &&
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (reduced) {
-      setDigits((prev) => shuffleDigits(prev));
-      if (announce) setLiveText("Đã xáo trộn bàn phím số.");
-      return;
-    }
-    setIsShuffling(true);
-    schedule(() => {
-      setDigits((prev) => shuffleDigits(prev));
-      setIsShuffling(false);
-      if (announce) setLiveText("Đã xáo trộn bàn phím số.");
-    }, 150);
-  }, []);
 
   const handleComplete = useCallback(
     async (entered: string) => {
@@ -107,7 +83,6 @@ export function PinKeypad({
           setVal("");
           setMessage("Nhập lại 6 chữ số mã PIN để xác nhận");
           setLiveText("Vui lòng nhập lại 6 chữ số mã PIN để xác nhận.");
-          doShuffle(false);
           return;
         }
         if (entered !== setupFirstPin) {
@@ -119,8 +94,7 @@ export function PinKeypad({
             setSetupFirstPin(null);
             setVal("");
             setMessage("");
-            doShuffle(false);
-          }, 900);
+          }, 850);
           return;
         }
         setStatus("ok");
@@ -132,7 +106,6 @@ export function PinKeypad({
         return;
       }
 
-      // Verify mode
       if (!onVerifyPin) return;
       setStatus("busy");
       setMessage("Đang xác thực mã PIN...");
@@ -157,8 +130,7 @@ export function PinKeypad({
           schedule(() => {
             setStatus("idle");
             setVal("");
-            doShuffle(false);
-          }, 950);
+          }, 900);
         }
       } catch {
         setStatus("err");
@@ -166,10 +138,10 @@ export function PinKeypad({
         schedule(() => {
           setStatus("idle");
           setVal("");
-        }, 950);
+        }, 900);
       }
     },
-    [mode, setupFirstPin, doShuffle, onCompleteSetup, onVerifyPin]
+    [mode, setupFirstPin, onCompleteSetup, onVerifyPin]
   );
 
   const pushDigit = useCallback(
@@ -194,16 +166,22 @@ export function PinKeypad({
     setLiveText(`Đã xóa. Còn ${next.length} trên 6 chữ số.`);
   }, [disabled, isLocked, status, val]);
 
+  const clearAll = useCallback(() => {
+    if (disabled || isLocked || status === "busy" || status === "ok") return;
+    setVal("");
+    setLiveText("Đã xóa toàn bộ chữ số vừa nhập.");
+  }, [disabled, isLocked, status]);
+
   const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
     if (e.key >= "0" && e.key <= "9") {
       e.preventDefault();
       setPressedKey(e.key);
-      schedule(() => setPressedKey(null), 120);
+      schedule(() => setPressedKey(null), 110);
       pushDigit(e.key);
     } else if (e.key === "Backspace") {
       e.preventDefault();
       setPressedKey("back");
-      schedule(() => setPressedKey(null), 120);
+      schedule(() => setPressedKey(null), 110);
       popDigit();
     }
   };
@@ -225,7 +203,7 @@ export function PinKeypad({
     <div
       className={`u480 ${status === "err" || isLocked ? "is-err" : ""} ${
         status === "ok" ? "is-ok" : ""
-      } ${isShuffling ? "is-shuf" : ""}`}
+      }`}
       tabIndex={0}
       onKeyDown={handleKeyDown}
       role="group"
@@ -250,37 +228,39 @@ export function PinKeypad({
       </div>
 
       <div className="u480-pad">
-        {digits.slice(0, 9).map((d, idx) => (
+        {DIALER_KEYS.map((item) => (
           <button
-            key={`d-${idx}`}
+            key={item.digit}
             type="button"
-            className={`u480-k ${pressedKey === String(d) ? "is-dn" : ""}`}
+            className={`u480-k ${pressedKey === item.digit ? "is-dn" : ""}`}
             disabled={isPadDisabled}
-            aria-label={`Số ${d}`}
-            onClick={() => pushDigit(String(d))}
+            aria-label={`Số ${item.digit}`}
+            onClick={() => pushDigit(item.digit)}
           >
-            <span>{d}</span>
+            <span className="u480-num">{item.digit}</span>
+            {item.letters ? <span className="u480-sub">{item.letters}</span> : null}
           </button>
         ))}
 
         <button
           type="button"
           className="u480-k is-fn"
-          disabled={isPadDisabled}
-          aria-label="Xáo trộn bàn phím số"
-          onClick={() => doShuffle(true)}
+          disabled={isPadDisabled || val.length === 0}
+          aria-label="Xóa hết"
+          onClick={clearAll}
         >
-          Xáo số
+          Xóa hết
         </button>
 
         <button
           type="button"
-          className={`u480-k ${pressedKey === String(digits[9]) ? "is-dn" : ""}`}
+          className={`u480-k ${pressedKey === "0" ? "is-dn" : ""}`}
           disabled={isPadDisabled}
-          aria-label={`Số ${digits[9]}`}
-          onClick={() => pushDigit(String(digits[9]))}
+          aria-label="Số 0"
+          onClick={() => pushDigit("0")}
         >
-          <span>{digits[9]}</span>
+          <span className="u480-num">0</span>
+          <span className="u480-sub">+</span>
         </button>
 
         <button
@@ -302,8 +282,8 @@ export function PinKeypad({
       ) : (
         <p className="u480-hint">
           {mode === "setup"
-            ? "Mã PIN 6 số dùng để xác nhận mỗi khi đặt bánh, bảo vệ tài khoản của bạn."
-            : "Bàn phím tự động xáo trộn để chống nhìn trộm. Sai quá 5 lần sẽ tạm khóa 15 phút."}
+            ? "Mã PIN 6 số dùng để xác nhận mỗi khi đặt bánh."
+            : "Nhập đúng 6 chữ số mã PIN. Sai quá 5 lần sẽ tạm khóa đặt hàng 15 phút."}
         </p>
       )}
 

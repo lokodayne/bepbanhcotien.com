@@ -339,10 +339,10 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
           {toasts.map((item) => (
             <motion.div
               key={item.id}
-              initial={{ opacity: 0, y: 12, scale: 0.96 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: 6, scale: 0.97 }}
-              transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
+              initial={{ opacity: 0, y: 18, scaleX: 0.72, scaleY: 0.82 }}
+              animate={{ opacity: 1, y: 0, scaleX: 1, scaleY: 1 }}
+              exit={{ opacity: 0, y: 8, scaleX: 0.88, scaleY: 0.92 }}
+              transition={{ type: "spring", stiffness: 520, damping: 26, mass: 0.7 }}
               className={`pointer-events-auto flex items-center gap-2.5 rounded-2xl px-4 py-3 text-[14px] font-semibold shadow-lg border backdrop-blur-md ${
                 item.type === "error"
                   ? "bg-red-50/95 text-red-900 border-red-200 dark:bg-red-950/95 dark:text-red-100 dark:border-red-800"

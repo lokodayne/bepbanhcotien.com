@@ -3,10 +3,12 @@
 import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { QrCode, ScanFace, ShieldCheck, Tag } from "lucide-react";
+import { Coins, QrCode, ScanFace, ShieldCheck, Sparkles, Tag } from "lucide-react";
 import { Button, Card, Input, Modal, Select, Skeleton, Textarea } from "@/components/ui/primitives";
 import { formatVnd } from "@/lib/utils";
 import { useApp } from "@/components/providers/AppProviders";
+import { CoinTicker } from "@/components/ux/CoinTicker";
+import "@/components/ux/motion60.css";
 import { CheckoutSteps } from "@/components/ux/CheckoutSteps";
 import { SlideToConfirm } from "@/components/ux/SlideToConfirm";
 import { PinKeypad, type PinVerifyResult } from "@/components/ux/PinKeypad";
@@ -80,6 +82,10 @@ export default function CheckoutPage() {
     discountType: string;
   } | null>(null);
   const [myVouchers, setMyVouchers] = useState<CheckoutVoucherRow[]>([]);
+  const [useCoins, setUseCoins] = useState(false);
+  const [activeEvents, setActiveEvents] = useState<
+    Array<{ id: string; code: string; title: string; badgeText: string | null; discountPercent: number; minOrderVnd: number }>
+  >([]);
 
   const [pinModalOpen, setPinModalOpen] = useState(false);
   const [slideResetSignal, setSlideResetSignal] = useState(0);
@@ -104,8 +110,9 @@ export default function CheckoutPage() {
       fetch("/api/locations/vietnam").then((r) => r.json()),
       fetch("/api/policies-config", { cache: "no-store" }).then((r) => r.json()),
       fetch("/api/vouchers", { cache: "no-store" }).then((r) => r.json()),
+      fetch("/api/events", { cache: "no-store" }).then((r) => r.json()),
     ])
-      .then(([cartData, addrData, locData, polData, vData]) => {
+      .then(([cartData, addrData, locData, polData, vData, evData]) => {
         setCartItems(cartData.items || []);
         setSubtotalVnd(cartData.subtotalVnd || 0);
 
@@ -134,6 +141,7 @@ export default function CheckoutPage() {
         setVatPercent(polData.store?.vatPercent ?? 0);
 
         setMyVouchers((vData.vouchers || []).filter((v: CheckoutVoucherRow) => v.usable));
+        setActiveEvents(evData.events || []);
       })
       .finally(() => setLoading(false));
   }, [authLoading, user, router]);
@@ -168,7 +176,20 @@ export default function CheckoutPage() {
     appliedVoucher?.discountType === "FREE_SHIPPING" ? subtotalVnd : Math.max(0, subtotalVnd - discount);
   const taxable = discountedSub + effectiveShipping + surchargeVnd;
   const vatVnd = vatPercent > 0 ? Math.round((taxable * vatPercent) / 100) : 0;
-  const totalVnd = Math.max(0, taxable + vatVnd);
+
+  const qualifyingEvents = activeEvents.filter((ev) => subtotalVnd >= ev.minOrderVnd);
+  const bestEventDiscountPct = qualifyingEvents.reduce(
+    (max, ev) => (ev.discountPercent > max ? ev.discountPercent : max),
+    0
+  );
+  const eventDiscountVnd =
+    bestEventDiscountPct > 0
+      ? Math.min(subtotalVnd, Math.floor((subtotalVnd * bestEventDiscountPct) / 100))
+      : 0;
+  const totalBeforeCoins = Math.max(0, taxable + vatVnd - eventDiscountVnd);
+  const availableCoins = user?.rewardPoints || 0;
+  const coinsApplied = useCoins ? Math.min(availableCoins, totalBeforeCoins) : 0;
+  const totalVnd = Math.max(0, totalBeforeCoins - coinsApplied);
 
   const validateBeforePin = (): boolean => {
     if (selectedAddressId === "new") {
@@ -237,6 +258,7 @@ export default function CheckoutPage() {
               requestedDeliveryDate,
               requestedDeliverySlot,
               voucherCode: appliedVoucher?.code || undefined,
+              useCoins,
               orderPin,
               biometricOrderToken: biometricToken || undefined,
               paymentMethod: "VIETQR",
@@ -251,6 +273,7 @@ export default function CheckoutPage() {
               requestedDeliveryDate,
               requestedDeliverySlot,
               voucherCode: appliedVoucher?.code || undefined,
+              useCoins,
               orderPin,
               biometricOrderToken: biometricToken || undefined,
               paymentMethod: "VIETQR",
@@ -281,7 +304,7 @@ export default function CheckoutPage() {
       await refreshCart();
       toast(`Đặt hàng thành công: ${d.order.orderCode}`, "success");
       window.setTimeout(() => {
-        router.push(`/orders/${d.order.orderCode}`);
+        router.push(`/orders/${d.order.orderCode}?placed=1`);
       }, 650);
       return { ok: true };
     } finally {
@@ -574,6 +597,63 @@ export default function CheckoutPage() {
               ) : null}
             </div>
 
+            {/* Active Shopping Events Banner */}
+            {qualifyingEvents.length > 0 ? (
+              <div className="rounded-2xl border border-[#C8D394] bg-[#EEF2DA]/60 dark:bg-[#232A18] p-3.5 space-y-1.5">
+                <div className="flex items-center gap-1.5 text-xs font-extrabold text-[#3B4412] dark:text-[#D9E496]">
+                  <Sparkles className="h-3.5 w-3.5" />
+                  Sự kiện đang áp dụng ({qualifyingEvents.length})
+                </div>
+                <div className="m60-stagger flex flex-wrap gap-1.5">
+                  {qualifyingEvents.slice(0, 3).map((ev) => (
+                    <span
+                      key={ev.id}
+                      className="inline-flex items-center rounded-full bg-white/90 dark:bg-white/10 px-2.5 py-0.5 text-[11px] font-bold text-[#10083F] dark:text-[#FAF6F8]"
+                    >
+                      {ev.title}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            ) : null}
+
+            {/* TiênCoins Toggle (1 coin = 1đ, bật là dùng hết xu) */}
+            <div className="rounded-2xl border border-[#EABAC2]/80 bg-[#FDF2F4]/70 dark:bg-[var(--surface-muted)] p-3.5 flex items-center justify-between gap-3">
+              <div className="flex items-start gap-2.5 min-w-0">
+                <Coins
+                  key={useCoins ? "on" : "off"}
+                  className={`h-5 w-5 text-[#D97706] shrink-0 mt-0.5 ${useCoins ? "m60-coin-pop" : ""}`}
+                />
+                <div className="min-w-0">
+                  <div className="text-xs font-extrabold text-[var(--text-primary)]">
+                    Dùng TiênCoins (1 xu = 1đ)
+                  </div>
+                  <div className="text-[11px] text-[var(--text-secondary)]">
+                    Hiện có <strong className="tabular-nums"><CoinTicker value={availableCoins} /> xu</strong>
+                    {availableCoins > 0 ? " · Bật để dùng hết xu" : " · Điểm danh ở mục Điểm thưởng để nhận xu"}
+                  </div>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                role="switch"
+                aria-checked={useCoins}
+                aria-label="Bật tắt dùng toàn bộ TiênCoins"
+                disabled={availableCoins <= 0}
+                onClick={() => setUseCoins((v) => !v)}
+                className={`m60-press-sm relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition-colors duration-200 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed ${
+                  useCoins ? "bg-[#119C72]" : "bg-[#D5CEDD] dark:bg-[#3A3352]"
+                }`}
+              >
+                <span
+                  className={`inline-block h-5 w-5 transform rounded-full bg-white shadow transition-transform duration-[280ms] ease-[cubic-bezier(0.34,1.56,0.64,1)] ${
+                    useCoins ? "translate-x-6" : "translate-x-1"
+                  }`}
+                />
+              </button>
+            </div>
+
             <div className="space-y-2 text-sm border-t border-[var(--border-subtle)] pt-3">
               <div className="flex justify-between">
                 <span className="text-[var(--text-secondary)]">Tạm tính</span>
@@ -583,6 +663,18 @@ export default function CheckoutPage() {
                 <div className="flex justify-between text-[#119C72] font-semibold">
                   <span>Giảm giá ({appliedVoucher?.code})</span>
                   <span className="tabular-nums">−{formatVnd(discount)}</span>
+                </div>
+              ) : null}
+              {eventDiscountVnd > 0 ? (
+                <div className="flex justify-between text-[#119C72] font-semibold">
+                  <span>Ưu đãi sự kiện ({bestEventDiscountPct}%)</span>
+                  <span className="tabular-nums">−{formatVnd(eventDiscountVnd)}</span>
+                </div>
+              ) : null}
+              {coinsApplied > 0 ? (
+                <div className="flex justify-between text-[#D97706] font-bold">
+                  <span>Dùng TiênCoins (<CoinTicker value={coinsApplied} /> xu)</span>
+                  <span className="tabular-nums">−{formatVnd(coinsApplied)}</span>
                 </div>
               ) : null}
               <div className="flex justify-between">
