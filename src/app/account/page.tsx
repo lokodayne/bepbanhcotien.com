@@ -1,10 +1,13 @@
 "use client";
 
+import "@/components/ux/motion60.css";
+
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   Award,
+  Coins,
   Bell,
   Calendar,
   CreditCard,
@@ -112,7 +115,7 @@ export default function AccountProfilePage() {
             { href: "/dashboard", label: "Tổng quan", icon: CreditCard, active: false },
             { href: "/orders", label: "Đơn hàng", icon: Package, active: false },
             { href: "/vouchers", label: "Mã giảm giá", icon: Ticket, active: false },
-            { href: "/rewards", label: "Điểm thưởng", icon: Award, active: false },
+            { href: "/rewards", label: "Ví TiênCoins", icon: Coins, active: false },
             { href: "/account/settings", label: "Cài đặt", icon: Settings, active: false },
           ].map((item) => (
             <Link
@@ -207,17 +210,22 @@ export default function AccountProfilePage() {
               </div>
             </div>
 
-            <div className="rounded-2xl border-2 border-[var(--border-subtle)] bg-[var(--surface-card)] p-5 flex items-center gap-4">
-              <div className="h-11 w-11 rounded-xl bg-[#EEF2DA] flex items-center justify-center">
-                <Award className="h-5 w-5 text-[#4D571B]" />
+            <Link
+              href="/rewards"
+              className="m60-press-sm rounded-2xl border-2 border-[#F0C98B] bg-gradient-to-br from-[#FFF4E0] to-[#FFE9C7] p-5 flex items-center gap-4 hover:from-[#FFEFD4] hover:to-[#FFE1B3] transition-colors dark:border-[#7A5A1E] dark:from-[#3A2E16] dark:to-[#2E2411]"
+            >
+              <div className="h-11 w-11 rounded-xl bg-white/80 dark:bg-white/10 flex items-center justify-center">
+                <Coins className="h-5 w-5 text-[#D97706]" />
               </div>
-              <div>
-                <div className="text-2xl font-extrabold tabular-nums text-[var(--text-primary)]">
-                  {stats.rewardPoints}
+              <div className="min-w-0">
+                <div className="text-2xl font-extrabold tabular-nums text-[#8A5A09] dark:text-[#FBD89B]">
+                  {stats.rewardPoints.toLocaleString("vi-VN")} xu
                 </div>
-                <div className="text-xs font-medium text-[var(--text-muted)]">Điểm thưởng hiện có</div>
+                <div className="text-xs font-bold text-[#8A5A09]/80 dark:text-[#FBD89B]/80">
+                  Ví TiênCoins · 1 xu = 1đ · Bấm để điểm danh
+                </div>
               </div>
-            </div>
+            </Link>
 
             <div className="rounded-2xl border-2 border-[var(--border-subtle)] bg-[var(--surface-card)] p-5 flex items-center gap-4">
               <div className="h-11 w-11 rounded-xl bg-[#F6DDE0] flex items-center justify-center">
@@ -289,7 +297,7 @@ export default function AccountProfilePage() {
       <aside className="p-5 sm:p-6 xl:pl-0 space-y-6">
         <div className="flex items-center justify-between px-2 text-sm font-extrabold">
           <span className="inline-flex items-center gap-1.5">
-            <Award className="h-4 w-4 text-[#A2AD55]" /> {stats.rewardPoints} điểm
+            <Coins className="h-4 w-4 text-[#D97706]" /> {stats.rewardPoints.toLocaleString("vi-VN")} xu
           </span>
           <span className="inline-flex items-center gap-1.5">
             <Ticket className="h-4 w-4 text-[#10083F] dark:text-[#F8C9D0]" /> {stats.activeVouchersCount} mã giảm giá

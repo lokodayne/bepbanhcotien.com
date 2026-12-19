@@ -5,6 +5,7 @@ import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
+  Coins,
   HelpCircle,
   LayoutDashboard,
   LogOut,
@@ -67,6 +68,7 @@ export function AccountMenu({ user, onLoggedOut }: AccountMenuProps) {
   const links = [
     { href: "/account", label: "Hồ sơ cá nhân", icon: User },
     { href: "/orders", label: "Đơn hàng của tôi", icon: Package },
+    { href: "/rewards", label: "Điểm danh nhận xu", icon: Coins },
     { href: "/vouchers", label: "Mã giảm giá", icon: TicketPercent },
     { href: "/account/settings", label: "Cài đặt tài khoản", icon: Settings },
     { href: "/contact", label: "Trợ giúp & Liên hệ", icon: HelpCircle },
@@ -94,6 +96,21 @@ export function AccountMenu({ user, onLoggedOut }: AccountMenuProps) {
           <p className="u408-hd-n">{user.name}</p>
           <p className="u408-hd-s">{user.phone || user.email}</p>
         </div>
+
+        <Link
+          href="/rewards"
+          role="menuitem"
+          className="mx-2 mb-1 flex items-center justify-between gap-2 rounded-xl bg-[#FFF4E0] px-3 py-2.5 text-[13.5px] font-bold text-[#8A5A09] hover:bg-[#FFEFD4] dark:bg-[#3A2E16] dark:text-[#FBD89B] dark:hover:bg-[#45371B]"
+          onClick={() => setOpen(false)}
+        >
+          <span className="flex items-center gap-2">
+            <Coins className="h-4 w-4" />
+            Ví TiênCoins
+          </span>
+          <span className="tabular-nums font-extrabold">
+            {user.rewardPoints.toLocaleString("vi-VN")} xu
+          </span>
+        </Link>
 
         {isStaff && (
           <>

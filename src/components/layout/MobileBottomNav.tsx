@@ -3,7 +3,8 @@
 import React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Cake, Home, Package, ShoppingBag, User } from "lucide-react";
+import { Cake, Coins, Home, Package, ShoppingBag, User } from "lucide-react";
+import "@/components/ux/motion60.css";
 import { useApp } from "@/components/providers/AppProviders";
 
 export function MobileBottomNav() {
@@ -15,13 +16,12 @@ export function MobileBottomNav() {
     { href: "/menu", label: "Thực đơn", icon: Cake, type: "link" as const },
     { href: "/cart", label: "Giỏ hàng", icon: ShoppingBag, type: "cart" as const },
     { href: "/orders", label: "Đơn hàng", icon: Package, type: "link" as const },
-    {
-      href: user ? "/dashboard" : "/login",
-      label: user ? "Tài khoản" : "Đăng nhập",
-      icon: User,
-      type: "link" as const,
-    },
+    user
+      ? { href: "/rewards", label: "Ví xu", icon: Coins, type: "coins" as const }
+      : { href: "/login", label: "Đăng nhập", icon: User, type: "link" as const },
   ];
+
+  const coins = user?.rewardPoints ?? 0;
 
   return (
     <nav
@@ -58,6 +58,31 @@ export function MobileBottomNav() {
                 </span>
                 <span>{item.label}</span>
               </button>
+            );
+          }
+
+          if (item.type === "coins") {
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                aria-current={active ? "page" : undefined}
+                aria-label={`Ví TiênCoins: ${coins.toLocaleString("vi-VN")} xu, 1 xu bằng 1 đồng`}
+                className={`relative flex flex-col items-center justify-center gap-0.5 text-[11px] font-bold transition-colors ${
+                  active ? "text-[#B8780A] dark:text-[#FBD89B]" : "text-[#C08A27] dark:text-[#D9B570]"
+                }`}
+              >
+                {active ? (
+                  <span
+                    aria-hidden="true"
+                    className="absolute top-1 h-1 w-6 rounded-full bg-[#D97706]"
+                  />
+                ) : null}
+                <Coins className="h-5 w-5" />
+                <span className="tabular-nums font-extrabold">
+                  {coins > 9999 ? `${Math.floor(coins / 1000)}k` : coins.toLocaleString("vi-VN")} xu
+                </span>
+              </Link>
             );
           }
 
